@@ -32,8 +32,9 @@ class CancionesApiController extends Controller
     }
 
     /**
-     * Devuelve la URL del preview de 30s de Spotify para esta canción.
-     * Si no está cacheada en BD, la busca en Spotify y la guarda.
+     * Devuelve la URL del preview de 30s para esta canción.
+     * Usa la API pública de Deezer (gratis, sin token).
+     * Si no está cacheada en BD, la busca y la guarda.
      *
      * Respuesta: { preview_url: string|null, cached: bool }
      */
@@ -47,16 +48,7 @@ class CancionesApiController extends Controller
             ]);
         }
 
-        // 2. Buscar en Spotify
-        $apiKey = env('RAPIDAPI_KEY');
-        if (! $apiKey) {
-            return response()->json([
-                'preview_url' => null,
-                'cached'      => false,
-                'message'     => 'RAPIDAPI_KEY no configurada',
-            ], 200);
-        }
-
+        // 2. Buscar en Deezer (API pública gratuita, sin token)
         // Construir query: "titulo + nombre del artista" suele dar mejores resultados
         $query = $cancion->titulo;
         if ($cancion->artista) {
@@ -64,22 +56,17 @@ class CancionesApiController extends Controller
         }
 
         try {
-            $response = Http::withHeaders([
-                'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
-                'x-rapidapi-key'  => $apiKey,
-            ])->get('https://spotify23.p.rapidapi.com/search/', [
-                'q'                  => $query,
-                'type'               => 'tracks',
-                'offset'             => 0,
-                'limit'              => 5,
-                'numberOfTopResults' => 5,
-            ]);
+            $response = Http::timeout(8)
+                ->get('https://api.deezer.com/search', [
+                    'q'     => $query,
+                    'limit' => 5,
+                ]);
         } catch (\Throwable $e) {
-            \Log::warning('Spotify preview request failed: ' . $e->getMessage());
+            \Log::warning('Deezer preview request failed: ' . $e->getMessage());
             return response()->json([
                 'preview_url' => null,
                 'cached'      => false,
-                'message'     => 'No se pudo contactar con Spotify',
+                'message'     => 'No se pudo contactar con Deezer',
             ], 200);
         }
 
@@ -87,7 +74,7 @@ class CancionesApiController extends Controller
             return response()->json([
                 'preview_url' => null,
                 'cached'      => false,
-                'message'     => 'Error al consultar Spotify',
+                'message'     => 'Error al consultar Deezer',
             ], 200);
         }
 
@@ -95,20 +82,11 @@ class CancionesApiController extends Controller
         $previewUrl = null;
 
         // Recorre los resultados buscando el primero con preview disponible
-        if (isset($data['tracks']['items']) && is_array($data['tracks']['items'])) {
-            foreach ($data['tracks']['items'] as $track) {
-                $td = $track['data'] ?? [];
-                // El campo puede aparecer en varias rutas según versión de la API
-                $candidates = [
-                    $td['preview_url'] ?? null,
-                    $td['playability']['audioPreview']['url'] ?? null,
-                    $td['audioPreview']['url'] ?? null,
-                ];
-                foreach ($candidates as $c) {
-                    if (! empty($c)) {
-                        $previewUrl = $c;
-                        break 2;
-                    }
+        if (isset($data['data']) && is_array($data['data'])) {
+            foreach ($data['data'] as $track) {
+                if (! empty($track['preview'])) {
+                    $previewUrl = $track['preview'];
+                    break;
                 }
             }
         }

@@ -33,10 +33,11 @@ export interface SpotifyPlaylist {
 
 export interface SpotifyExportResponse {
   success: boolean;
-  url: string;       // El enlace de la lista creada en Spotify
-  mensaje?: string;  // Por si quieres devolver info de canciones que no se encontraron
+  url: string;
+  mensaje?: string;
 }
 
+@Injectable({ providedIn: 'root' })
 export class SpotifyService {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/spotify`;
@@ -51,11 +52,11 @@ export class SpotifyService {
   }
 
   /**
-   * NUEVO MÉTODO: Envía la lista de tu app al backend para mapear
-   * las canciones y crear la playlist en Spotify.
+   * Envía una lista al backend para crearla como playlist en Spotify.
+   * NOTA: este endpoint todavía no está implementado en el backend.
+   * Si lo necesitas, hay que crear la ruta POST /api/spotify/exportar.
    */
   exportarLista(lista: ListaReproduccion): Observable<SpotifyExportResponse> {
-    // Simplificamos las canciones enviando solo lo necesario para que el backend busque
     const cancionesAProcesar = (lista.canciones || []).map(c => ({
       titulo: c.titulo,
       artista: c.artista?.nombre || 'Desconocido'
@@ -66,22 +67,6 @@ export class SpotifyService {
       canciones: cancionesAProcesar
     };
 
-    // Apuntamos al endpoint de tu backend encargado de la exportación (ej: /spotify/exportar)
     return this.http.post<SpotifyExportResponse>(`${this.base}/exportar`, body);
   }
 }
-
-/*@Injectable({ providedIn: 'root' })
-export class SpotifyService {
-  private http = inject(HttpClient);
-  private base = `${environment.apiUrl}/spotify`;
-
-  buscar(q: string): Observable<SpotifyBusquedaResponse> {
-    const params = new HttpParams().set('q', q);
-    return this.http.get<SpotifyBusquedaResponse>(`${this.base}/buscar`, { params });
-  }
-
-  destacadas(): Observable<SpotifyPlaylist[]> {
-    return this.http.get<SpotifyPlaylist[]>(`${this.base}/destacadas`);
-  }
-}*/

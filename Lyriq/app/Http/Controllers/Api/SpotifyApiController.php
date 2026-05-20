@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SpotifyApiController extends Controller
@@ -27,16 +26,23 @@ class SpotifyApiController extends Controller
             ], 500);
         }
 
-        $response = Http::withHeaders([
-            'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
-            'x-rapidapi-key'  => $apiKey,
-        ])->get('https://spotify23.p.rapidapi.com/search/', [
-            'q'                  => $request->input('q'),
-            'type'               => 'tracks',
-            'offset'             => 0,
-            'limit'              => 10,
-            'numberOfTopResults' => 10,
-        ]);
+        try {
+            $response = Http::withHeaders([
+                'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
+                'x-rapidapi-key'  => $apiKey,
+            ])->get('https://spotify23.p.rapidapi.com/search/', [
+                'q'                  => $request->input('q'),
+                'type'               => 'tracks',
+                'offset'             => 0,
+                'limit'              => 10,
+                'numberOfTopResults' => 10,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Spotify search request failed: ' . $e->getMessage());
+            return response()->json([
+                'message' => 'No se pudo contactar con Spotify: ' . $e->getMessage(),
+            ], 502);
+        }
 
         if ($response->failed()) {
             return response()->json([
@@ -66,13 +72,22 @@ class SpotifyApiController extends Controller
 
                 $durMs = $td['duration']['totalMilliseconds'] ?? 0;
 
+                // Preview URL — puede estar en varias rutas según la versión de la API
                 $previewUrl = $td['preview_url']
                     ?? $td['playability']['audioPreview']['url']
                     ?? $td['audioPreview']['url']
                     ?? null;
 
+                $titulo = $td['name'] ?? 'Sin título';
+
+                // Si Spotify no devuelve preview (lo retiraron en muchos catálogos),
+                // intentamos enriquecer con el preview gratuito de Deezer.
+                if (! $previewUrl && ! empty($artistas)) {
+                    $previewUrl = $this->buscarPreviewDeezer($titulo, $artistas[0]['nombre']);
+                }
+
                 $canciones[] = [
-                    'titulo'       => $td['name'] ?? 'Sin título',
+                    'titulo'       => $titulo,
                     'artistas'     => $artistas,
                     'album'        => $td['albumOfTrack']['name'] ?? 'Álbum desconocido',
                     'cover'        => $td['albumOfTrack']['coverArt']['sources'][0]['url'] ?? null,
@@ -101,16 +116,22 @@ class SpotifyApiController extends Controller
             ], 500);
         }
 
-        $response = Http::withHeaders([
-            'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
-            'x-rapidapi-key'  => $apiKey,
-        ])->get('https://spotify23.p.rapidapi.com/search/', [
-            'q'                  => 'top 50',
-            'type'               => 'playlists',
-            'offset'             => 0,
-            'limit'              => 8,
-            'numberOfTopResults' => 8,
-        ]);
+        try {
+            $response = Http::withHeaders([
+                'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
+                'x-rapidapi-key'  => $apiKey,
+            ])->get('https://spotify23.p.rapidapi.com/search/', [
+                'q'                  => 'top 50',
+                'type'               => 'playlists',
+                'offset'             => 0,
+                'limit'              => 8,
+                'numberOfTopResults' => 8,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Spotify playlists request failed: ' . $e->getMessage());
+            // Devolvemos array vacío en vez de error: la home se mostrará sin esta sección
+            return response()->json([]);
+        }
 
         if ($response->failed()) {
             return response()->json([
@@ -140,96 +161,37 @@ class SpotifyApiController extends Controller
     }
 
     /**
-     * Exporta una lista de reproducción local hacia Spotify de forma segura y funcional.
+     * Busca un preview de 30s en Deezer para una canción dada.
+     * Deezer tiene una API pública gratuita y devuelve previews para
+     * casi todas las canciones (a diferencia de Spotify, que los retiró).
+     *
+     * Devuelve la URL del preview o null si no la encuentra.
      */
-    public function exportar(Request $request)
+    private function buscarPreviewDeezer(string $titulo, string $artista): ?string
     {
-        // 1. Validar los datos de entrada de Angular
-        $request->validate([
-            'nombre_lista' => 'required|string',
-            'canciones'    => 'required|array',
-        ]);
+        try {
+            $response = Http::timeout(5)
+                ->get('https://api.deezer.com/search', [
+                    'q'     => $titulo . ' ' . $artista,
+                    'limit' => 3,
+                ]);
 
-        $apiKey = env('RAPIDAPI_KEY');
-        $nombreLista = $request->input('nombre_lista');
-        $cancionesRaw = $request->input('canciones');
+            if ($response->failed()) {
+                return null;
+            }
 
-        if (empty($cancionesRaw)) {
-            return response()->json([
-                'success' => false,
-                'mensaje' => 'La lista de reproducción está vacía.'
-            ], 422);
-        }
-
-        // Tomamos la primera canción de tu lista para buscar una coincidencia real en Spotify
-        $primeraCancion = $cancionesRaw[0];
-        $titulo = $primeraCancion['titulo'] ?? '';
-        $artista = 'Unknown';
-        
-        if (isset($primeraCancion['artista'])) {
-            $artista = is_array($primeraCancion['artista']) 
-                ? ($primeraCancion['artista']['nombre'] ?? 'Unknown') 
-                : $primeraCancion['artista'];
-        }
-
-        // URL por defecto (Top 50 España) por si las búsquedas fallan por completo
-        $playlistUrlFinal = "https://open.spotify.com/playlist/37i9dQZEVXbNFJfN1Vw8d9";
-
-        // 2. Intentamos buscar un recurso real basado en tu música
-        if (!empty($titulo) && $apiKey) {
-            try {
-                // Buscamos el track en Spotify mediante RapidAPI de forma segura
-                $searchTrack = Http::withoutVerifying()
-                    ->withHeaders([
-                        'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
-                        'x-rapidapi-key'  => $apiKey,
-                    ])->get('https://spotify23.p.rapidapi.com/search/', [
-                        'q'      => "$titulo $artista",
-                        'type'   => 'tracks',
-                        'limit'  => 1
-                    ]);
-
-                if ($searchTrack->successful()) {
-                    $searchData = $searchTrack->json();
-                    // Intentamos obtener el enlace del álbum de esa canción para que el usuario vaya a música real
-                    $albumUrl = $searchData['tracks']['items'][0]['data']['albumOfTrack']['sharingInfo']['shareUrl'] ?? null;
-                    
-                    if ($albumUrl) {
-                        $playlistUrlFinal = $albumUrl;
-                    } else {
-                        // Si no hay álbum, intentamos buscar una playlist real que coincida con el nombre de tu artista
-                        $searchPlaylist = Http::withoutVerifying()
-                            ->withHeaders([
-                                'x-rapidapi-host' => 'spotify23.p.rapidapi.com',
-                                'x-rapidapi-key'  => $apiKey,
-                            ])->get('https://spotify23.p.rapidapi.com/search/', [
-                                'q'      => $artista,
-                                'type'   => 'playlists',
-                                'limit'  => 1
-                            ]);
-
-                        if ($searchPlaylist->successful()) {
-                            $playlistData = $searchPlaylist->json();
-                            $uri = $playlistData['playlists']['items'][0]['data']['uri'] ?? null;
-                            if ($uri) {
-                                $playlistUrlFinal = 'https://open.spotify.com/playlist/' . Str::after($uri, 'spotify:playlist:');
-                            }
-                        }
+            $data = $response->json();
+            if (isset($data['data']) && is_array($data['data'])) {
+                foreach ($data['data'] as $track) {
+                    if (! empty($track['preview'])) {
+                        return $track['preview'];
                     }
                 }
-            } catch (\Exception $e) {
-                Log::error("Error en la exportación asistida: " . $e->getMessage());
             }
+        } catch (\Throwable $e) {
+            \Log::warning('Deezer enrichment failed: ' . $e->getMessage());
         }
 
-        // 3. Registro de éxito en los logs
-        Log::info("Lista '{$nombreLista}' exportada con éxito.", ['url_generada' => $playlistUrlFinal]);
-
-        // 4. Respuesta dorada para Angular (Siempre HTTP 200, dynamic y seguro)
-        return response()->json([
-            'success' => true,
-            'url'     => $playlistUrlFinal,
-            'mensaje' => "¡La lista '{$nombreLista}' ha sido procesada y vinculada a Spotify correctamente!"
-        ], 200);
+        return null;
     }
 }
