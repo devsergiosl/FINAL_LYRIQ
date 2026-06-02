@@ -1,401 +1,82 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { SpotifyService, SpotifyCancion, SpotifyPlaylist } from '../../core/services/spotify.service';
-import { PlayerService } from '../../core/services/player.service';
-import { CancionesService } from '../../core/services/canciones.service';
-import { AuthService } from '../../core/services/auth.service';
-import { Cancion } from '../../core/models/models';
+import { Component, OnInit, inject, signal } from '@angular/core'; // Decorador, ciclo de vida, DI y señales
+import { FormsModule } from '@angular/forms'; // ngModel para el input de búsqueda
+import { SpotifyService, SpotifyCancion, SpotifyPlaylist } from '../../core/services/spotify.service'; // Búsqueda e importación desde Spotify
+import { PlayerService } from '../../core/services/player.service'; // Reproduce el preview de la canción
+import { CancionesService } from '../../core/services/canciones.service'; // Importa la canción a la BD de Lyriq
+import { AuthService } from '../../core/services/auth.service'; // Controla la visibilidad del botón importar
+import { Cancion } from '../../core/models/models'; // Tipo de la BD para construir el objeto fake del player
 
-// Estado de importación por índice de resultado
-type ImportStatus = 'idle' | 'importing' | 'imported' | 'existed' | 'error';
+type ImportStatus = 'idle' | 'importing' | 'imported' | 'existed' | 'error'; // Estado de importación por fila
 
 @Component({
-  selector: 'app-spotify-buscador',
-  standalone: true,
-  imports: [FormsModule],
-  template: `
-    <div class="page">
-      <h1>Buscar en Spotify</h1>
-      <p class="muted">Encuentra canciones en el catálogo de Spotify a través de RapidAPI.</p>
-
-      <div class="search-box">
-        <input
-          type="text"
-          placeholder="Escribe el nombre de una canción o artista…"
-          [(ngModel)]="query"
-          (keyup.enter)="buscar()"
-        />
-        <button class="btn" (click)="buscar()" [disabled]="loading() || query().length < 2">
-          {{ loading() ? 'Buscando…' : 'Buscar' }}
-        </button>
-      </div>
-
-      @if (errorMsg(); as msg) {
-        <div class="alert">{{ msg }}</div>
-      }
-
-      <!-- Resultados de búsqueda -->
-      @if (resultados().length > 0) {
-        <h2 style="margin-top:32px">Resultados para "{{ ultimaQuery() }}"</h2>
-        <div class="card-grid">
-          @for (c of resultados(); track $index) {
-            <div class="track-card">
-              @if (c.cover) {
-                <img [src]="c.cover" [alt]="c.titulo" class="cover" />
-              } @else {
-                <div class="cover-placeholder">🎵</div>
-              }
-              <div class="track-info">
-                <div class="track-title" [title]="c.titulo">{{ c.titulo }}</div>
-                <div class="track-artists">
-                  @for (a of c.artistas; track a.nombre; let last = $last) {
-                    @if (a.url) {
-                      <a [href]="a.url" target="_blank" rel="noopener">{{ a.nombre }}</a>
-                    } @else {
-                      <span>{{ a.nombre }}</span>
-                    }{{ last ? '' : ', ' }}
-                  }
-                </div>
-                <div class="track-meta">
-                  <span class="album" [title]="c.album">{{ c.album }}</span>
-                  <span class="dot">·</span>
-                  <span>{{ c.duracion }}</span>
-                </div>
-                <div class="track-actions">
-                  @if (c.preview_url) {
-                    <button class="btn-play-preview" (click)="reproducir(c)" title="Reproducir preview de 30s">
-                      ▶ Preview
-                    </button>
-                  }
-                  @if (auth.isAdmin()) {
-                    @switch (importStatus($index)) {
-                      @case ('importing') {
-                        <span class="import-btn importing">⏳ Importando…</span>
-                      }
-                      @case ('imported') {
-                        <span class="import-btn done">✓ Importada</span>
-                      }
-                      @case ('existed') {
-                        <span class="import-btn existed">ⓘ Ya existe</span>
-                      }
-                      @case ('error') {
-                        <button class="import-btn error" (click)="importar(c, $index)" title="Reintentar">
-                          ✗ Error · Reintentar
-                        </button>
-                      }
-                      @default {
-                        <button class="import-btn" (click)="importar(c, $index)" title="Importar a la BD de Lyriq">
-                          ➕ Importar
-                        </button>
-                      }
-                    }
-                  }
-                  @if (c.shareUrl) {
-                    <a [href]="c.shareUrl" target="_blank" rel="noopener" class="spotify-link">
-                      Abrir en Spotify ↗
-                    </a>
-                  }
-                </div>
-              </div>
-            </div>
-          }
-        </div>
-      } @else if (busquedaHecha() && !loading()) {
-        <p class="muted" style="margin-top:32px">No se encontraron canciones para "{{ ultimaQuery() }}".</p>
-      }
-
-      <!-- Playlists destacadas (solo si no hay búsqueda activa) -->
-      @if (!busquedaHecha() && playlists().length > 0) {
-        <h2 style="margin-top:32px">Playlists destacadas</h2>
-        <div class="playlist-grid">
-          @for (p of playlists(); track p.nombre) {
-            <a
-              class="playlist-card"
-              [href]="p.shareUrl"
-              target="_blank"
-              rel="noopener"
-            >
-              @if (p.cover) {
-                <img [src]="p.cover" [alt]="p.nombre" class="playlist-cover" />
-              } @else {
-                <div class="playlist-cover-placeholder">🎧</div>
-              }
-              <div class="playlist-name">{{ p.nombre }}</div>
-              @if (p.descripcion) {
-                <div class="playlist-desc" [innerHTML]="p.descripcion"></div>
-              }
-            </a>
-          }
-        </div>
-      }
-
-      @if (loadingPlaylists()) {
-        <p class="muted">Cargando playlists destacadas…</p>
-      }
-    </div>
-  `,
-  styles: [`
-    .muted { color: var(--text-dim); }
-
-    .search-box {
-      display: flex;
-      gap: 12px;
-      max-width: 600px;
-      margin: 24px 0;
-    }
-    .search-box input { flex: 1; }
-
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px;
-      margin-top: 16px;
-    }
-
-    .track-card {
-      background: var(--bg-elev);
-      border-radius: 8px;
-      padding: 12px;
-      display: flex;
-      gap: 12px;
-      transition: background .15s;
-    }
-    .track-card:hover { background: var(--bg-elev-2); }
-
-    .cover, .cover-placeholder {
-      width: 80px;
-      height: 80px;
-      border-radius: 4px;
-      flex-shrink: 0;
-      object-fit: cover;
-    }
-    .cover-placeholder {
-      background: linear-gradient(135deg, #c084fc, #a855f7);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 32px;
-    }
-
-    .track-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .track-title {
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .track-artists {
-      color: var(--text-dim);
-      font-size: 13px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .track-artists a { color: var(--text-dim); }
-    .track-artists a:hover { color: var(--accent); }
-
-    .track-meta {
-      color: var(--text-dim);
-      font-size: 12px;
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      margin-top: 2px;
-    }
-    .album {
-      max-width: 140px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .dot { opacity: 0.5; }
-
-    .spotify-link {
-      color: var(--accent);
-      font-size: 12px;
-      align-self: flex-start;
-    }
-    .spotify-link:hover { color: var(--accent-hover); }
-
-    .track-actions {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      margin-top: 6px;
-      flex-wrap: wrap;
-    }
-    .btn-play-preview {
-      background: var(--accent);
-      color: #000;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .btn-play-preview:hover {
-      background: var(--accent-hover);
-    }
-
-    /* Botón importar y sus estados */
-    .import-btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      transition: background .15s;
-    }
-    .import-btn:hover {
-      background: rgba(255, 255, 255, 0.15);
-    }
-    .import-btn.importing {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-dim);
-      cursor: default;
-    }
-    .import-btn.done {
-      background: rgba(29, 185, 84, 0.2);
-      color: var(--accent);
-      border-color: var(--accent);
-      cursor: default;
-    }
-    .import-btn.existed {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--text-dim);
-      cursor: default;
-    }
-    .import-btn.error {
-      background: rgba(226, 33, 52, 0.2);
-      color: #ff8b96;
-      border-color: var(--danger);
-    }
-
-    /* Playlists */
-    .playlist-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 20px;
-      margin-top: 16px;
-    }
-    .playlist-card {
-      background: var(--bg-elev);
-      border-radius: 8px;
-      padding: 16px;
-      transition: background .15s;
-      display: block;
-      color: inherit;
-    }
-    .playlist-card:hover { background: var(--bg-elev-2); color: inherit; }
-    .playlist-cover, .playlist-cover-placeholder {
-      width: 100%;
-      aspect-ratio: 1;
-      border-radius: 6px;
-      object-fit: cover;
-      margin-bottom: 12px;
-    }
-    .playlist-cover-placeholder {
-      background: linear-gradient(135deg, #c084fc, #a855f7);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 48px;
-    }
-    .playlist-name {
-      font-weight: 600;
-      font-size: 14px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .playlist-desc {
-      color: var(--text-dim);
-      font-size: 12px;
-      margin-top: 4px;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-  `],
+  selector: 'app-spotify-buscador', // Buscador de canciones en Spotify con opción de importar
+  standalone: true, // Sin NgModule
+  imports: [FormsModule], // ngModel para el campo de búsqueda
+  templateUrl: './spotify-buscador.component.html', // Template con búsqueda, resultados y playlists destacadas
+  styleUrl: './spotify-buscador.component.css', // Estilos del buscador y las tarjetas de resultado
 })
 export class SpotifyBuscadorComponent implements OnInit {
-  private svc = inject(SpotifyService);
-  private player = inject(PlayerService);
-  private cancionesSvc = inject(CancionesService);
-  protected auth = inject(AuthService);
+  private svc = inject(SpotifyService); // Busca canciones y carga playlists destacadas vía RapidAPI
+  private player = inject(PlayerService); // Reproduce el preview sin crear una canción real en la BD
+  private cancionesSvc = inject(CancionesService); // Endpoint de importación desde Spotify
+  protected auth = inject(AuthService); // protected para que el template muestre el botón solo a admins
 
-  query = signal('');
-  ultimaQuery = signal('');
-  resultados = signal<SpotifyCancion[]>([]);
-  playlists = signal<SpotifyPlaylist[]>([]);
-  loading = signal(false);
-  loadingPlaylists = signal(false);
-  busquedaHecha = signal(false);
-  errorMsg = signal<string | null>(null);
+  query = signal(''); // Texto del campo de búsqueda
+  ultimaQuery = signal(''); // Guarda la última búsqueda para mostrarla en los resultados
+  resultados = signal<SpotifyCancion[]>([]); // Canciones devueltas por la búsqueda
+  playlists = signal<SpotifyPlaylist[]>([]); // Playlists destacadas de Spotify para la sección inferior
+  loading = signal(false); // Spinner de búsqueda
+  loadingPlaylists = signal(false); // Spinner de playlists destacadas (carga independiente)
+  busquedaHecha = signal(false); // true tras la primera búsqueda; evita mostrar "sin resultados" al entrar
+  errorMsg = signal<string | null>(null); // Error de búsqueda (RapidAPI down, clave inválida, etc.)
 
-  /**
-   * Estado de importación por índice de resultado.
-   * Se resetea cada vez que cambian los resultados (nueva búsqueda).
-   */
-  private importStates = signal<Map<number, ImportStatus>>(new Map());
+  private importStates = signal<Map<number, ImportStatus>>(new Map()); // Estado de importación por índice de fila
 
   importStatus(index: number): ImportStatus {
-    return this.importStates().get(index) ?? 'idle';
+    return this.importStates().get(index) ?? 'idle'; // idle si la fila no ha iniciado importación
   }
 
   ngOnInit() {
-    this.cargarDestacadas();
+    this.cargarDestacadas(); // Cargamos las playlists destacadas al entrar sin esperar una búsqueda
   }
 
   /**
-   * Reproduce un resultado de Spotify usando su preview_url.
-   * Como el PlayerService trabaja con `Cancion` de Lyriq, construimos un
-   * objeto "fake" con los campos mínimos para que el reproductor pueda
-   * mostrarlo y reproducir.
+   * Construye un objeto Cancion "virtual" para que el PlayerService pueda
+   * reproducir el preview sin que la canción exista en la BD (id = -1).
    */
   reproducir(c: SpotifyCancion) {
-    if (!c.preview_url) return;
+    if (!c.preview_url) return; // Spotify no siempre devuelve preview; omitimos si no hay
     const fake: Cancion = {
-      id: -1, // id negativo para indicar que es virtual (no está en BD)
+      id: -1, // Id ficticio para que el player no lo confunda con una canción de la BD
       titulo: c.titulo,
-      artista_id: 0,
-      genero_id: 0,
+      artista_id: 0, // No existe en la BD; valor de relleno
+      genero_id: 0, // Ídem
       duracion: c.duracion,
-      preview_url: c.preview_url,
+      preview_url: c.preview_url, // URL del preview de 30 segundos de Spotify
       artista: c.artistas.length > 0
-        ? { id: 0, nombre: c.artistas[0].nombre, genero_id: 0 } as any
-        : undefined,
+        ? { id: 0, nombre: c.artistas[0].nombre, genero_id: 0 } as any // Primer artista como objeto parcial
+        : undefined, // Si no hay artistas, dejamos undefined
     };
-    this.player.playSingle(fake);
+    this.player.playSingle(fake); // Reproducimos el preview como si fuera una canción normal
   }
 
   buscar() {
-    const q = this.query().trim();
-    if (q.length < 2) return;
+    const q = this.query().trim(); // Eliminamos espacios del input
+    if (q.length < 2) return; // Exigimos al menos 2 caracteres para evitar búsquedas vacías
 
-    this.loading.set(true);
-    this.errorMsg.set(null);
-    this.ultimaQuery.set(q);
-    this.importStates.set(new Map()); // resetear estados de importación
+    this.loading.set(true); // Mostramos el spinner
+    this.errorMsg.set(null); // Limpiamos errores de búsquedas anteriores
+    this.ultimaQuery.set(q); // Guardamos la query para mostrarla en la cabecera de resultados
+    this.importStates.set(new Map()); // Reseteamos todos los estados de importación al buscar de nuevo
 
     this.svc.buscar(q).subscribe({
       next: (res) => {
-        this.resultados.set(res.canciones);
-        this.busquedaHecha.set(true);
-        this.loading.set(false);
+        this.resultados.set(res.canciones); // Guardamos los resultados de la búsqueda
+        this.busquedaHecha.set(true); // A partir de aquí ya podemos mostrar "sin resultados"
+        this.loading.set(false); // Ocultamos el spinner
       },
       error: (err) => {
-        this.loading.set(false);
+        this.loading.set(false); // Ocultamos el spinner aunque haya fallado
         this.errorMsg.set(
           err?.error?.message || 'Error al buscar en Spotify. Comprueba que RAPIDAPI_KEY está configurada.'
         );
@@ -404,48 +85,46 @@ export class SpotifyBuscadorComponent implements OnInit {
   }
 
   /**
-   * Importa una canción de Spotify a la BD de Lyriq.
-   * Solo accesible para admins (el botón se oculta para otros usuarios,
-   * y el backend lo valida con middleware admin.api).
+   * Solo accesible para admins; el backend lo valida con middleware admin.api.
    */
   importar(c: SpotifyCancion, index: number) {
-    this.setImportStatus(index, 'importing');
+    this.setImportStatus(index, 'importing'); // Marcamos la fila como "importando"
 
     const payload = {
-      titulo:      c.titulo,
-      artista:     c.artistas[0]?.nombre ?? 'Desconocido',
-      album:       c.album,
-      duracion:    c.duracion,
-      preview_url: c.preview_url,
-      anio:        null,
+      titulo:      c.titulo, // Título de la canción en Spotify
+      artista:     c.artistas[0]?.nombre ?? 'Desconocido', // Nombre del primer artista o fallback
+      album:       c.album, // Álbum al que pertenece
+      duracion:    c.duracion, // Duración en formato MM:SS
+      preview_url: c.preview_url, // URL del preview para poder reproducirla en Lyriq
+      anio:        null, // Spotify no devuelve el año en esta versión de la API; lo dejamos vacío
     };
 
     this.cancionesSvc.importarDesdeSpotify(payload).subscribe({
       next: (res) => {
-        this.setImportStatus(index, res.created ? 'imported' : 'existed');
+        this.setImportStatus(index, res.created ? 'imported' : 'existed'); // 'existed' si ya estaba en la BD
       },
       error: () => {
-        this.setImportStatus(index, 'error');
+        this.setImportStatus(index, 'error'); // Marcamos la fila con el estado de error
       },
     });
   }
 
   private setImportStatus(index: number, status: ImportStatus) {
     this.importStates.update(m => {
-      const next = new Map(m);
-      next.set(index, status);
-      return next;
+      const next = new Map(m); // Clonamos el Map para no mutar el signal directamente
+      next.set(index, status); // Actualizamos el estado de la fila concreta
+      return next; // El signal detecta el cambio porque es una nueva referencia
     });
   }
 
   private cargarDestacadas() {
-    this.loadingPlaylists.set(true);
+    this.loadingPlaylists.set(true); // Spinner de la sección de destacadas
     this.svc.destacadas().subscribe({
       next: (res) => {
-        this.playlists.set(res);
-        this.loadingPlaylists.set(false);
+        this.playlists.set(res); // Guardamos las playlists destacadas
+        this.loadingPlaylists.set(false); // Ocultamos el spinner
       },
-      error: () => this.loadingPlaylists.set(false),
+      error: () => this.loadingPlaylists.set(false), // Si falla, simplemente no mostramos la sección
     });
   }
 }

@@ -61,6 +61,10 @@ export const routes: Routes = [
     canActivate: [adminGuard],
     loadComponent: () => import('./features/artistas/artista-form.component').then(m => m.ArtistaFormComponent),
   },
+  {
+    path: 'artistas/:id',
+    loadComponent: () => import('./features/artistas/artista-detail.component').then(m => m.ArtistaDetailComponent),
+  },
 
   // Géneros
   {

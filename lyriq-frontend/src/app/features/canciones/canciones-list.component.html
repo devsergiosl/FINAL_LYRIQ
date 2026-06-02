@@ -1,0 +1,116 @@
+<!-- Contenedor principal de la vista -->
+<div class="page">
+
+  <!-- Toast de notificación (aparece al añadir una canción a una lista) -->
+  <!-- Usamos el patrón "as toast" para no llamar al signal dos veces en el bloque -->
+  @if (toastMessage(); as toast) {
+    <div class="toast-notification" [class]="toast.tipo">{{ toast.texto }}</div>
+  }
+
+  <!-- Cabecera: título de la vista y botón de nueva canción (solo admins) -->
+  <div class="page-header">
+    <h1>Canciones</h1>
+    @if (auth.isAdmin()) {
+      <a class="btn" routerLink="/canciones/nueva">+ Nueva canción</a>
+    }
+  </div>
+
+  <!-- Búsqueda: usa ngModel + debounce en el TS (no reactive forms) para simplicidad -->
+  <!-- El botón "Limpiar" solo aparece si hay texto escrito -->
+  <div class="search-row">
+    <input
+      type="text"
+      placeholder="Buscar por título…"
+      [(ngModel)]="searchQuery"
+      (input)="onSearchInput()"
+    />
+    @if (searchQuery()) {
+      <button class="btn btn-ghost" (click)="clearSearch()">Limpiar</button>
+    }
+  </div>
+
+  <!-- Tabla: tres estados posibles → cargando / sin canciones / lista con datos -->
+  @if (loading()) {
+    <p class="muted">Cargando…</p>
+  } @else if (canciones().length === 0) {
+    <p class="muted">No hay canciones.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr>
+          <th style="width:50px"></th><!-- Columna para el botón play o las barras waveform -->
+          <th>Título</th>
+          <th>Artista</th>
+          <th>Álbum</th>
+          <th>Género</th>
+          <th>Duración</th>
+          <!-- La columna Acciones solo aparece si el usuario está autenticado -->
+          @if (auth.isAuthenticated()) {
+            <th>Acciones</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of canciones(); track c.id; let i = $index) {
+          <!-- is-playing destaca la fila de la canción que suena actualmente -->
+          <tr [class.is-playing]="isCurrentSong(c.id)">
+
+            <!-- Columna de reproducción: barras animadas si suena, botón play si no -->
+            <td>
+              @if (isCurrentSong(c.id)) {
+                <!-- .paused detiene la animación cuando el player está en pausa -->
+                <div class="wave-bars" [class.paused]="!player.isPlaying()">
+                  <span></span><span></span><span></span>
+                </div>
+              } @else {
+                <button class="play-btn" (click)="playFromList(i)" title="Reproducir">▶</button>
+              }
+            </td>
+
+            <!-- Título enlazado al detalle de la canción -->
+            <td><a [routerLink]="['/canciones', c.id]" class="song-link">{{ c.titulo }}</a></td>
+            <!-- || '—' como fallback cuando la relación no viene cargada del servidor -->
+            <td>{{ c.artista?.nombre || '—' }}</td>
+            <td>{{ c.album || '—' }}</td>
+            <td>{{ c.genero?.nombre || '—' }}</td>
+            <td>{{ c.duracion }}</td>
+
+            <!-- Acciones: selector de lista (usuarios) + editar/eliminar (admins) -->
+            @if (auth.isAuthenticated()) {
+              <td class="actions">
+                <!-- El select solo se renderiza si el usuario tiene listas creadas -->
+                @if (listas().length > 0) {
+                  <!-- #listaSelect: referencia de template para pasar el elemento al método -->
+                  <select #listaSelect class="add-select" (change)="addToList(c.id, listaSelect)">
+                    <option value="">+ Añadir a lista</option>
+                    @for (l of listas(); track l.id) {
+                      <option [value]="l.id">{{ l.nombre_lista }}</option>
+                    }
+                  </select>
+                }
+                @if (auth.isAdmin()) {
+                  <a class="btn btn-ghost btn-sm" [routerLink]="['/canciones', c.id, 'editar']">Editar</a>
+                  <button class="btn btn-danger btn-sm" (click)="del(c)">Eliminar</button>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <!-- Paginación: solo visible en modo normal (oculta cuando hay búsqueda activa) -->
+    @if (!searchActive()) {
+      <div class="pagination">
+        <button class="btn btn-ghost" [disabled]="currentPage() <= 1" (click)="goPage(currentPage() - 1)">
+          ← Anterior
+        </button>
+        <span class="page-info">Página {{ currentPage() }} de {{ lastPage() }}</span>
+        <button class="btn btn-ghost" [disabled]="currentPage() >= lastPage()" (click)="goPage(currentPage() + 1)">
+          Siguiente →
+        </button>
+      </div>
+    }
+  }
+
+</div>

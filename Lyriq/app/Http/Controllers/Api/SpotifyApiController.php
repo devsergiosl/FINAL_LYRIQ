@@ -10,8 +10,13 @@ use Illuminate\Support\Str;
 class SpotifyApiController extends Controller
 {
     /**
-     * Busca canciones en Spotify a través de la API de RapidAPI.
-     * Devuelve un JSON con las canciones reestructuradas, listo para Angular.
+     * Busca canciones en Spotify a través de RapidAPI (spotify23.p.rapidapi.com).
+     *
+     * La clave RAPIDAPI_KEY vive en el servidor (.env) para no exponerla al navegador.
+     * Si Spotify no devuelve preview para una canción, intentamos enriquecerla con
+     * la API gratuita de Deezer (ver buscarPreviewDeezer).
+     *
+     * Respuesta: { query: string, canciones: SpotifyCancion[] }
      */
     public function buscar(Request $request)
     {
@@ -58,11 +63,13 @@ class SpotifyApiController extends Controller
             foreach ($data['tracks']['items'] as $track) {
                 $td = $track['data'] ?? [];
 
+                // Extraemos todos los artistas de la canción (puede haber varios)
                 $artistas = [];
                 if (isset($td['artists']['items']) && is_array($td['artists']['items'])) {
                     foreach ($td['artists']['items'] as $artist) {
                         $artistas[] = [
                             'nombre' => $artist['profile']['name'] ?? 'Artista desconocido',
+                            // Construimos la URL del artista en Spotify a partir de su URI
                             'url'    => isset($artist['uri'])
                                 ? 'https://open.spotify.com/artist/' . Str::after($artist['uri'], 'spotify:artist:')
                                 : null,
@@ -70,9 +77,10 @@ class SpotifyApiController extends Controller
                     }
                 }
 
+                // Duración en milisegundos → convertimos a MM:SS más abajo con gmdate
                 $durMs = $td['duration']['totalMilliseconds'] ?? 0;
 
-                // Preview URL — puede estar en varias rutas según la versión de la API
+                // El preview_url puede estar en diferentes rutas según la versión de la API de RapidAPI
                 $previewUrl = $td['preview_url']
                     ?? $td['playability']['audioPreview']['url']
                     ?? $td['audioPreview']['url']
@@ -80,20 +88,19 @@ class SpotifyApiController extends Controller
 
                 $titulo = $td['name'] ?? 'Sin título';
 
-                // Si Spotify no devuelve preview (lo retiraron en muchos catálogos),
-                // intentamos enriquecer con el preview gratuito de Deezer.
+                // Spotify retiró muchos previews en 2023; Deezer los sigue teniendo gratis
                 if (! $previewUrl && ! empty($artistas)) {
                     $previewUrl = $this->buscarPreviewDeezer($titulo, $artistas[0]['nombre']);
                 }
 
                 $canciones[] = [
-                    'titulo'       => $titulo,
-                    'artistas'     => $artistas,
-                    'album'        => $td['albumOfTrack']['name'] ?? 'Álbum desconocido',
-                    'cover'        => $td['albumOfTrack']['coverArt']['sources'][0]['url'] ?? null,
-                    'duracion'     => gmdate('i:s', (int) ($durMs / 1000)),
-                    'shareUrl'     => $td['albumOfTrack']['sharingInfo']['shareUrl'] ?? null,
-                    'preview_url'  => $previewUrl,
+                    'titulo'      => $titulo,
+                    'artistas'    => $artistas,
+                    'album'       => $td['albumOfTrack']['name'] ?? 'Álbum desconocido',
+                    'cover'       => $td['albumOfTrack']['coverArt']['sources'][0]['url'] ?? null,
+                    'duracion'    => gmdate('i:s', (int) ($durMs / 1000)), // milisegundos → MM:SS
+                    'shareUrl'    => $td['albumOfTrack']['sharingInfo']['shareUrl'] ?? null,
+                    'preview_url' => $previewUrl,
                 ];
             }
         }
@@ -105,7 +112,11 @@ class SpotifyApiController extends Controller
     }
 
     /**
-     * Obtiene las playlists destacadas ("top 50") para la pantalla de inicio.
+     * Obtiene playlists destacadas de Spotify para la pantalla de inicio.
+     * Busca "top 50" para obtener las playlists globales más populares.
+     *
+     * Si falla (API caída, clave inválida), devuelve array vacío para que
+     * la home se muestre sin esa sección en lugar de romper la página.
      */
     public function playlistsDestacadas()
     {
@@ -129,7 +140,7 @@ class SpotifyApiController extends Controller
             ]);
         } catch (\Throwable $e) {
             \Log::warning('Spotify playlists request failed: ' . $e->getMessage());
-            // Devolvemos array vacío en vez de error: la home se mostrará sin esta sección
+            // Array vacío: la home se muestra sin la sección de Spotify
             return response()->json([]);
         }
 
@@ -150,6 +161,7 @@ class SpotifyApiController extends Controller
                     'nombre'      => $d['name'] ?? 'Sin nombre',
                     'descripcion' => $d['description'] ?? null,
                     'cover'       => $d['images']['items'][0]['sources'][0]['url'] ?? null,
+                    // Construimos la URL pública a partir del URI de Spotify (spotify:playlist:ID → /playlist/ID)
                     'shareUrl'    => isset($d['uri'])
                         ? 'https://open.spotify.com/playlist/' . Str::after($d['uri'], 'spotify:playlist:')
                         : null,
@@ -161,19 +173,23 @@ class SpotifyApiController extends Controller
     }
 
     /**
-     * Busca un preview de 30s en Deezer para una canción dada.
-     * Deezer tiene una API pública gratuita y devuelve previews para
-     * casi todas las canciones (a diferencia de Spotify, que los retiró).
+     * Busca un preview de 30s en Deezer para enriquecer resultados de Spotify.
      *
-     * Devuelve la URL del preview o null si no la encuentra.
+     * Deezer ofrece una API pública REST completamente gratuita y sin autenticación
+     * que devuelve previews para casi todo su catálogo. La usamos como fallback
+     * cuando Spotify no proporciona preview_url (situación frecuente desde 2023).
+     *
+     * @param  string $titulo   Título de la canción
+     * @param  string $artista  Nombre del artista principal
+     * @return string|null      URL del preview o null si no se encuentra
      */
     private function buscarPreviewDeezer(string $titulo, string $artista): ?string
     {
         try {
-            $response = Http::timeout(5)
+            $response = Http::timeout(5) // timeout corto para no ralentizar la respuesta principal
                 ->get('https://api.deezer.com/search', [
                     'q'     => $titulo . ' ' . $artista,
-                    'limit' => 3,
+                    'limit' => 3, // 3 resultados es suficiente para encontrar el preview
                 ]);
 
             if ($response->failed()) {
@@ -184,11 +200,12 @@ class SpotifyApiController extends Controller
             if (isset($data['data']) && is_array($data['data'])) {
                 foreach ($data['data'] as $track) {
                     if (! empty($track['preview'])) {
-                        return $track['preview'];
+                        return $track['preview']; // devolvemos el primero que tenga preview
                     }
                 }
             }
         } catch (\Throwable $e) {
+            // No rompemos la respuesta principal si Deezer falla; simplemente no hay preview
             \Log::warning('Deezer enrichment failed: ' . $e->getMessage());
         }
 

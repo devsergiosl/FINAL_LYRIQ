@@ -1,0 +1,134 @@
+.muted { color: var(--text-dim); }
+/* Separador visual entre elementos del subtítulo del hero */
+.dot { opacity: 0.5; margin: 0 2px; }
+
+/* ── Hero ─────────────────────────────────────────────────────────── */
+.hero {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end; /* alineamos la portada con la base del texto */
+  padding: 24px 0 32px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+.hero-cover {
+  width: 180px;
+  height: 180px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  display: flex;
+  align-items: flex-end; /* la letra inicial se asienta en la esquina inferior */
+  padding: 10px 14px;
+  overflow: hidden;
+  flex-shrink: 0; /* evita que se encoja en pantallas medianas */
+}
+.cover-letter {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 110px; /* tamaño grande para que desborde y cree el efecto de portada */
+  line-height: 0.85;
+  color: var(--text);
+  opacity: 0.11; /* muy sutil: solo una textura, no protagoniza */
+  letter-spacing: -0.04em;
+  user-select: none; /* no es texto seleccionable */
+}
+.hero-info { flex: 1; }
+.hero-label {
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.hero h1 { font-size: 48px; margin: 8px 0 12px; }
+.hero-sub {
+  color: var(--text-dim);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap; /* si el subtítulo es largo, rompe línea sin cortar palabras */
+}
+.artist-link { color: var(--text); font-weight: 600; }
+.artist-link:hover { color: var(--accent); }
+
+/* ── Acciones ─────────────────────────────────────────────────────── */
+.actions-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+/* ── Ficha de datos ───────────────────────────────────────────────── */
+.section { margin-bottom: 40px; }
+.section h2 { margin-bottom: 16px; }
+
+/* Contenedor de filas con fondo elevado */
+.data-grid {
+  background: var(--bg-elev);
+  border-radius: 8px;
+  overflow: hidden; /* para que el border-radius se aplique a las filas hijas */
+}
+.data-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+/* La última fila no necesita borde inferior */
+.data-row:last-child { border-bottom: none; }
+.data-label { color: var(--text-dim); font-size: 13px; }
+.data-value { font-weight: 500; }
+.inline-link { color: var(--accent); }
+
+/* Etiqueta de estado del preview */
+.tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.08);
+  color: var(--text-dim);
+}
+/* Variante positiva: preview disponible */
+.tag-ok {
+  background: var(--accent-subtle);
+  color: var(--accent-light);
+  border: 1px solid var(--border-accent);
+}
+
+/* ── Tarjeta de artista relacionado ──────────────────────────────── */
+.artist-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg-elev);
+  border-radius: 8px;
+  padding: 16px;
+  transition: background .15s;
+  color: inherit; /* evita que el color por defecto del <a> se aplique al texto hijo */
+}
+.artist-card:hover { background: var(--bg-elev-2); color: inherit; }
+.artist-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-elev-3);
+  color: var(--accent);
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.artist-card-info { flex: 1; }
+.artist-card-name { font-weight: 600; }
+.artist-card-meta { color: var(--text-dim); font-size: 13px; }
+.arrow { color: var(--text-dim); font-size: 20px; }
+
+.back-link {
+  color: var(--text-dim);
+  font-size: 14px;
+  display: inline-block;
+  margin-top: 8px;
+}
+.back-link:hover { color: var(--accent); }

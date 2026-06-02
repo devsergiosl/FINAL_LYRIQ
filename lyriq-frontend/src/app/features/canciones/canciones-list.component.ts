@@ -11,160 +11,32 @@ import { Cancion, ListaReproduccion } from '../../core/models/models';
   selector: 'app-canciones-list',
   standalone: true,
   imports: [RouterLink, FormsModule],
-  template: `
-    <div class="page">
-      <div class="page-header">
-        <h1>Canciones</h1>
-        @if (auth.isAdmin()) {
-          <a class="btn" routerLink="/canciones/nueva">+ Nueva canción</a>
-        }
-      </div>
-
-      <div class="search-row">
-        <input
-          type="text"
-          placeholder="Buscar por título…"
-          [(ngModel)]="searchQuery"
-          (input)="onSearchInput()"
-        />
-        @if (searchQuery()) {
-          <button class="btn btn-ghost" (click)="clearSearch()">Limpiar</button>
-        }
-      </div>
-
-      @if (loading()) {
-        <p class="muted">Cargando…</p>
-      } @else if (canciones().length === 0) {
-        <p class="muted">No hay canciones.</p>
-      } @else {
-        <table>
-          <thead>
-            <tr>
-              <th style="width:50px"></th>
-              <th>Título</th>
-              <th>Artista</th>
-              <th>Álbum</th>
-              <th>Género</th>
-              <th>Duración</th>
-              @if (auth.isAuthenticated()) {
-                <th>Acciones</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of canciones(); track c.id; let i = $index) {
-              <tr>
-                <td>
-                  <button class="play-btn" (click)="playFromList(i)" title="Reproducir">▶</button>
-                </td>
-                <td><a [routerLink]="['/canciones', c.id]" class="song-link">{{ c.titulo }}</a></td>
-                <td>{{ c.artista?.nombre || '—' }}</td>
-                <td>{{ c.album || '—' }}</td>
-                <td>{{ c.genero?.nombre || '—' }}</td>
-                <td>{{ c.duracion }}</td>
-                @if (auth.isAuthenticated()) {
-                  <td class="actions">
-                    @if (listas().length > 0) {
-                      <select #listaSelect class="add-select" (change)="addToList(c.id, listaSelect)">
-                        <option value="">+ Añadir a lista</option>
-                        @for (l of listas(); track l.id) {
-                          <option [value]="l.id">{{ l.nombre_lista }}</option>
-                        }
-                      </select>
-                    }
-                    @if (auth.isAdmin()) {
-                      <a class="btn btn-ghost btn-sm" [routerLink]="['/canciones', c.id, 'editar']">Editar</a>
-                      <button class="btn btn-danger btn-sm" (click)="del(c)">Eliminar</button>
-                    }
-                  </td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
-
-        <!-- Paginación (solo si no estamos en modo búsqueda) -->
-        @if (!searchActive()) {
-          <div class="pagination">
-            <button class="btn btn-ghost" [disabled]="currentPage() <= 1" (click)="goPage(currentPage() - 1)">
-              ← Anterior
-            </button>
-            <span class="page-info">Página {{ currentPage() }} de {{ lastPage() }}</span>
-            <button class="btn btn-ghost" [disabled]="currentPage() >= lastPage()" (click)="goPage(currentPage() + 1)">
-              Siguiente →
-            </button>
-          </div>
-        }
-      }
-    </div>
-  `,
-  styles: [`
-    .search-row {
-      display: flex;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    .search-row input { flex: 1; max-width: 400px; }
-    .play-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #000;
-      font-size: 12px;
-    }
-    .play-btn:hover { background: var(--accent-hover); }
-    .actions {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .btn-sm {
-      padding: 6px 12px;
-      font-size: 12px;
-    }
-    .add-select {
-      padding: 6px 8px;
-      font-size: 12px;
-      width: auto;
-    }
-    .pagination {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 16px;
-      margin-top: 24px;
-    }
-    .page-info { color: var(--text-dim); font-size: 14px; }
-    .muted { color: var(--text-dim); }
-    .song-link {
-      font-weight: 600;
-      color: var(--text);
-    }
-    .song-link:hover {
-      color: var(--accent);
-    }
-  `],
+  templateUrl: './canciones-list.component.html',
+  styleUrl: './canciones-list.component.css',
 })
 export class CancionesListComponent implements OnInit {
   private cancionesSvc = inject(CancionesService);
   private listasSvc = inject(ListasService);
-  protected player = inject(PlayerService);
-  protected auth = inject(AuthService);
+  protected player = inject(PlayerService); // protected: el template necesita acceder al estado del player
+  protected auth = inject(AuthService);     // protected: el template muestra/oculta controles según el rol
   private router = inject(Router);
 
   canciones = signal<Cancion[]>([]);
-  listas = signal<ListaReproduccion[]>([]);
+  listas = signal<ListaReproduccion[]>([]); // Listas del usuario para el selector "añadir a lista"
   loading = signal(false);
   currentPage = signal(1);
   lastPage = signal(1);
   searchQuery = signal('');
-  searchActive = signal(false);
+  searchActive = signal(false); // Distingue si estamos mostrando resultados de búsqueda o la paginación normal
+  toastMessage = signal<{ texto: string; tipo: 'success' | 'error' } | null>(null);
+
+  // Guardamos las referencias para poder cancelarlos antes de crear nuevos (evita condiciones de carrera)
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
+  private toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit() {
     this.load(1);
+    // Las listas solo existen para usuarios autenticados; si no, la petición devolvería 401
     if (this.auth.isAuthenticated()) {
       this.listasSvc.misListas().subscribe(l => this.listas.set(l));
     }
@@ -172,7 +44,7 @@ export class CancionesListComponent implements OnInit {
 
   load(page: number) {
     this.loading.set(true);
-    this.searchActive.set(false);
+    this.searchActive.set(false); // Al volver a la paginación salimos del modo búsqueda
     this.cancionesSvc.list(page, 15).subscribe({
       next: (res) => {
         this.canciones.set(res.data);
@@ -191,16 +63,15 @@ export class CancionesListComponent implements OnInit {
 
   onSearchInput() {
     if (this.searchDebounce) clearTimeout(this.searchDebounce);
+    // 350 ms: suficiente para que el usuario termine de escribir sin que note el retraso
     this.searchDebounce = setTimeout(() => {
       const q = this.searchQuery().trim();
+      // Si vacía la búsqueda volvemos a la vista paginada
       if (!q) { this.load(1); return; }
       this.loading.set(true);
       this.searchActive.set(true);
       this.cancionesSvc.buscar(q).subscribe({
-        next: (res) => {
-          this.canciones.set(res);
-          this.loading.set(false);
-        },
+        next: (res) => { this.canciones.set(res); this.loading.set(false); },
         error: () => this.loading.set(false),
       });
     }, 350);
@@ -209,6 +80,11 @@ export class CancionesListComponent implements OnInit {
   clearSearch() {
     this.searchQuery.set('');
     this.load(1);
+  }
+
+  isCurrentSong(id: number): boolean {
+    // Comparamos por id porque el player y la lista tienen instancias distintas del mismo objeto
+    return this.player.current()?.id === id;
   }
 
   playFromList(index: number) {
@@ -220,17 +96,23 @@ export class CancionesListComponent implements OnInit {
     if (!listaId) return;
     this.listasSvc.agregarCancion(listaId, cancionId).subscribe({
       next: () => {
-        select.value = '';
-        alert('Añadida a la lista');
+        select.value = ''; // Reseteamos para que el usuario pueda añadir a otra lista sin recargar
+        this.showNotification('Añadida a la lista con éxito', 'success');
       },
-      error: () => alert('Error al añadir'),
+      error: () => this.showNotification('Error al añadir la canción', 'error'),
     });
+  }
+
+  private showNotification(texto: string, tipo: 'success' | 'error') {
+    if (this.toastTimeout) clearTimeout(this.toastTimeout); // Cancelamos el anterior para no solapar
+    this.toastMessage.set({ texto, tipo });
+    this.toastTimeout = setTimeout(() => this.toastMessage.set(null), 3000);
   }
 
   del(c: Cancion) {
     if (!confirm(`¿Eliminar "${c.titulo}"?`)) return;
     this.cancionesSvc.delete(c.id).subscribe({
-      next: () => this.load(this.currentPage()),
+      next: () => this.load(this.currentPage()), // Recargamos la misma página para no perder la posición
       error: () => alert('Error al eliminar'),
     });
   }

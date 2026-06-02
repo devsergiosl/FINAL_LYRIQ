@@ -1,0 +1,26 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Mis listas</h1>
+    <a class="btn" routerLink="/mis-listas/nueva">+ Nueva lista</a>
+  </div>
+
+  @if (loading()) {
+    <p class="muted">Cargando…</p>
+  } @else if (listas().length === 0) {
+    <p class="muted">Aún no tienes listas. Crea la primera.</p>
+  } @else {
+    <div class="card-grid">
+      @for (l of listas(); track l.id) {
+        <div class="card" [routerLink]="['/mis-listas', l.id]">
+          <div class="card-icon">
+            <span class="card-initial">{{ l.nombre_lista.charAt(0).toUpperCase() }}</span>
+          </div>
+          <div class="card-title">{{ l.nombre_lista }}</div>
+          <div class="card-subtitle">
+            {{ l.canciones?.length || 0 }} canciones · {{ l.privacidad }}
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

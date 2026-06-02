@@ -1,64 +1,27 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { ListasService } from '../../core/services/listas.service';
-import { ListaReproduccion } from '../../core/models/models';
+import { Component, OnInit, inject, signal } from '@angular/core'; // Decorador, ciclo de vida, DI y señales
+import { RouterLink } from '@angular/router'; // Link al detalle de cada lista
+import { ListasService } from '../../core/services/listas.service'; // Carga las listas del usuario
+import { ListaReproduccion } from '../../core/models/models'; // Tipo del dominio
 
 @Component({
-  selector: 'app-listas-list',
-  standalone: true,
-  imports: [RouterLink],
-  template: `
-    <div class="page">
-      <div class="page-header">
-        <h1>Mis listas</h1>
-        <a class="btn" routerLink="/mis-listas/nueva">+ Nueva lista</a>
-      </div>
-
-      @if (loading()) {
-        <p class="muted">Cargando…</p>
-      } @else if (listas().length === 0) {
-        <p class="muted">Aún no tienes listas. Crea la primera.</p>
-      } @else {
-        <div class="card-grid">
-          @for (l of listas(); track l.id) {
-            <div class="card" [routerLink]="['/mis-listas', l.id]">
-              <div class="card-icon">🎵</div>
-              <div class="card-title">{{ l.nombre_lista }}</div>
-              <div class="card-subtitle">
-                {{ l.canciones?.length || 0 }} canciones · {{ l.privacidad }}
-              </div>
-            </div>
-          }
-        </div>
-      }
-    </div>
-  `,
-  styles: [`
-    .muted { color: var(--text-dim); }
-    .card-icon {
-      width: 100%;
-      aspect-ratio: 1;
-      background: linear-gradient(135deg, #c084fc, #a855f7);
-      border-radius: 6px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 48px;
-    }
-  `],
+  selector: 'app-listas-list', // Nombre del componente en el árbol
+  standalone: true, // Sin NgModule
+  imports: [RouterLink], // Solo necesita los links al detalle
+  templateUrl: './listas-list.component.html', // Template con la cuadrícula de listas
+  styleUrl: './listas-list.component.css', // Estilos de las cards de lista
 })
 export class ListasListComponent implements OnInit {
-  private svc = inject(ListasService);
+  private svc = inject(ListasService); // Servicio que llama a GET /api/mis-listas
 
-  listas = signal<ListaReproduccion[]>([]);
-  loading = signal(false);
+  listas = signal<ListaReproduccion[]>([]); // Listas del usuario autenticado
+  loading = signal(false); // Spinner mientras carga
 
   ngOnInit() {
-    this.loading.set(true);
+    this.loading.set(true); // Activamos el spinner antes de la petición
+    // misListas() filtra por usuario autenticado en el servidor; esta vista no muestra listas públicas ajenas
     this.svc.misListas().subscribe({
-      next: (r) => { this.listas.set(r); this.loading.set(false); },
-      error: () => this.loading.set(false),
+      next: (r) => { this.listas.set(r); this.loading.set(false); }, // Guardamos y quitamos spinner
+      error: () => this.loading.set(false), // Si falla, ocultamos el spinner igualmente
     });
   }
 }

@@ -1,92 +1,65 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ListasService } from '../../core/services/listas.service';
+import { Component, OnInit, inject, signal } from '@angular/core'; // Decorador, ciclo de vida, DI y señales
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'; // Ruta para detectar modo edición; Router para redirigir al guardar
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms'; // Formulario reactivo
+import { ListasService } from '../../core/services/listas.service'; // POST y PUT de listas
 
 @Component({
-  selector: 'app-lista-form',
-  standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="page" style="max-width:500px">
-      <h1>{{ isEdit() ? 'Editar lista' : 'Nueva lista' }}</h1>
-
-      @if (errorMsg(); as msg) {
-        <div class="alert">{{ msg }}</div>
-      }
-
-      <form [formGroup]="form" (ngSubmit)="submit()">
-        <div class="form-group">
-          <label>Nombre *</label>
-          <input formControlName="nombre_lista" />
-        </div>
-
-        <div class="form-group">
-          <label>Privacidad *</label>
-          <select formControlName="privacidad">
-            <option value="público">Pública</option>
-            <option value="privado">Privada</option>
-          </select>
-        </div>
-
-        <div class="actions">
-          <button type="submit" class="btn" [disabled]="form.invalid || loading()">
-            {{ loading() ? 'Guardando…' : (isEdit() ? 'Actualizar' : 'Crear') }}
-          </button>
-          <a class="btn btn-ghost" routerLink="/mis-listas">Cancelar</a>
-        </div>
-      </form>
-    </div>
-  `,
-  styles: [`.actions { display: flex; gap: 12px; margin-top: 8px; }`],
+  selector: 'app-lista-form', // Componente para crear o editar una lista de reproducción
+  standalone: true, // Sin NgModule
+  imports: [ReactiveFormsModule, RouterLink], // ReactiveFormsModule para el formulario; RouterLink para cancelar
+  templateUrl: './lista-form.component.html', // Template del formulario
+  styleUrl: './lista-form.component.css', // Estilos del formulario
 })
 export class ListaFormComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private svc = inject(ListasService);
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
+  private fb = inject(FormBuilder); // Crea el FormGroup tipado
+  private svc = inject(ListasService); // Llama a POST /api/listas o PUT /api/listas/:id
+  private route = inject(ActivatedRoute); // Lee el :id para detectar el modo edición
+  private router = inject(Router); // Redirige a /mis-listas tras guardar
 
-  isEdit = signal(false);
-  loading = signal(false);
-  errorMsg = signal<string | null>(null);
-  private id: number | null = null;
+  isEdit = signal(false); // true si la URL tiene :id; false si estamos creando
+  loading = signal(false); // Bloquea el botón guardar mientras se procesa la petición
+  errorMsg = signal<string | null>(null); // Mensaje de error del servidor
+  private id: number | null = null; // Id de la lista en modo edición; null al crear
 
+  // nonNullable.group garantiza que los valores son siempre string, sin null
   form = this.fb.nonNullable.group({
-    nombre_lista: ['', [Validators.required]],
-    privacidad: ['público' as 'público' | 'privado', [Validators.required]],
+    nombre_lista: ['', [Validators.required]], // Nombre de la lista; obligatorio
+    privacidad: ['público' as 'público' | 'privado', [Validators.required]], // Por defecto pública
   });
 
   ngOnInit() {
+    // Si hay id en la ruta, precargamos los datos de la lista existente
     const param = this.route.snapshot.paramMap.get('id');
     if (param) {
-      this.id = Number(param);
-      this.isEdit.set(true);
+      this.id = Number(param); // Convertimos el string de la URL a número
+      this.isEdit.set(true); // Activamos el modo edición
       this.svc.get(this.id).subscribe(l => {
-        this.form.patchValue({
+        this.form.patchValue({ // Rellenamos el formulario con los valores actuales
           nombre_lista: l.nombre_lista,
-          privacidad: l.privacidad,
+          privacidad: l.privacidad, // 'público' o 'privado'
         });
       });
     }
   }
 
   submit() {
-    if (this.form.invalid) return;
-    this.loading.set(true);
-    this.errorMsg.set(null);
+    if (this.form.invalid) return; // No enviamos si el nombre está vacío
+    this.loading.set(true); // Bloqueamos el botón
+    this.errorMsg.set(null); // Limpiamos errores anteriores
 
-    const data = this.form.getRawValue();
+    const data = this.form.getRawValue(); // Obtenemos los valores del formulario
     const obs = this.isEdit()
-      ? this.svc.update(this.id!, data)
-      : this.svc.create(data);
+      ? this.svc.update(this.id!, data) // PUT /api/listas/:id
+      : this.svc.create(data); // POST /api/listas
 
     obs.subscribe({
       next: () => {
-        this.loading.set(false);
-        this.router.navigate(['/mis-listas']);
+        this.loading.set(false); // Desbloqueamos (aunque navegamos de inmediato)
+        this.router.navigate(['/mis-listas']); // Volvemos al listado de listas del usuario
       },
       error: (err) => {
-        this.loading.set(false);
+        this.loading.set(false); // Desbloqueamos para que el usuario pueda reintentar
+        // Laravel devuelve errores de validación como { campo: ['mensaje'] }
         const errors = err?.error?.errors;
         this.errorMsg.set(
           errors ? Object.values(errors).flat().join(' ') : (err?.error?.message || 'Error al guardar')

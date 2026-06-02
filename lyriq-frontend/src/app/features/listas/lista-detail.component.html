@@ -1,0 +1,87 @@
+<!-- Si la lista no existe (null mientras carga o 404), no renderizamos nada -->
+<!-- El estado de carga no tiene spinner propio; la lista aparece cuando llega del servidor -->
+@if (lista(); as l) {
+  <div class="page">
+
+    <!-- Hero: portada con letra inicial + nombre y metadatos de la lista -->
+    <div class="hero">
+      <!-- Portada generativa con la inicial del nombre (no hay imagen real) -->
+      <div class="hero-cover">
+        <span class="cover-letter">{{ l.nombre_lista.charAt(0).toUpperCase() }}</span>
+      </div>
+      <div class="hero-info">
+        <span class="hero-label">Lista de reproducción</span>
+        <h1>{{ l.nombre_lista }}</h1>
+        <!-- canciones?.length usa optional chaining porque la relación puede no venir cargada -->
+        <div class="hero-sub">
+          {{ l.canciones?.length || 0 }} canciones · {{ l.privacidad }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Acciones disponibles según contexto:
+         - Reproducir todo y Exportar: solo si hay canciones
+         - Editar y Eliminar: solo si la lista es del usuario actual (computed esPropia) -->
+    <div class="actions-row">
+      @if ((l.canciones?.length ?? 0) > 0) {
+        <button class="btn" (click)="playAll()">▶ Reproducir todo</button>
+        <!-- El botón se deshabilita mientras dura la exportación para evitar doble envío -->
+        <button
+          class="btn btn-spotify"
+          [disabled]="exportandoSpotify()"
+          (click)="exportarASpotify(l)">
+          @if (exportandoSpotify()) {
+            ⏳ Exportando...
+          } @else {
+             Exportar a Spotify
+          }
+        </button>
+      }
+      <!-- esPropia es un computed que compara lista().usuario_id con auth.user().id -->
+      @if (esPropia()) {
+        <a class="btn btn-ghost" [routerLink]="['/mis-listas', l.id, 'editar']">Editar lista</a>
+        <button class="btn btn-danger" (click)="del()">Eliminar lista</button>
+      }
+    </div>
+
+    <!-- Tabla de canciones de la lista -->
+    @if ((l.canciones?.length ?? 0) === 0) {
+      <p class="muted">Esta lista está vacía. Añade canciones desde el listado de canciones.</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px">#</th><!-- Posición en la lista -->
+            <th style="width:50px"></th><!-- Botón de reproducción -->
+            <th>Título</th>
+            <th>Artista</th>
+            <th>Duración</th>
+            <!-- La columna Quitar solo aparece si es la lista del usuario actual -->
+            @if (esPropia()) { <th></th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of l.canciones; track c.id; let i = $index) {
+            <tr>
+              <td>{{ i + 1 }}</td><!-- Índice base 1 para el usuario -->
+              <td>
+                <!-- playFrom(i) inicia la cola desde esta canción (índice base 0 en el array) -->
+                <button class="play-btn" (click)="playFrom(i)">▶</button>
+              </td>
+              <td><strong>{{ c.titulo }}</strong></td>
+              <td>{{ c.artista?.nombre || '—' }}</td>
+              <td>{{ c.duracion }}</td>
+              <!-- Botón Quitar: solo visible si la lista pertenece al usuario -->
+              @if (esPropia()) {
+                <td>
+                  <button class="btn btn-ghost btn-sm" (click)="quitar(c.id)">Quitar</button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+  </div>
+}

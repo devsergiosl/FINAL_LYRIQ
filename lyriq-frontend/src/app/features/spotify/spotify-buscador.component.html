@@ -1,0 +1,115 @@
+<div class="page">
+  <h1>Buscar en Spotify</h1>
+  <p class="muted">Encuentra canciones en el catálogo de Spotify a través de RapidAPI.</p>
+
+  <!-- Búsqueda -->
+  <div class="search-box">
+    <input
+      type="text"
+      placeholder="Escribe el nombre de una canción o artista…"
+      [(ngModel)]="query"
+      (keyup.enter)="buscar()"
+    />
+    <button class="btn" (click)="buscar()" [disabled]="loading() || query().length < 2">
+      {{ loading() ? 'Buscando…' : 'Buscar' }}
+    </button>
+  </div>
+
+  @if (errorMsg(); as msg) {
+    <div class="alert">{{ msg }}</div>
+  }
+
+  <!-- Resultados -->
+  @if (resultados().length > 0) {
+    <h2 style="margin-top:32px">Resultados para "{{ ultimaQuery() }}"</h2>
+    <div class="card-grid">
+      @for (c of resultados(); track $index) {
+        <div class="track-card">
+          @if (c.cover) {
+            <img [src]="c.cover" [alt]="c.titulo" class="cover" />
+          } @else {
+            <div class="cover-placeholder">🎵</div>
+          }
+          <div class="track-info">
+            <div class="track-title" [title]="c.titulo">{{ c.titulo }}</div>
+            <div class="track-artists">
+              @for (a of c.artistas; track a.nombre; let last = $last) {
+                @if (a.url) {
+                  <a [href]="a.url" target="_blank" rel="noopener">{{ a.nombre }}</a>
+                } @else {
+                  <span>{{ a.nombre }}</span>
+                }{{ last ? '' : ', ' }}
+              }
+            </div>
+            <div class="track-meta">
+              <span class="album" [title]="c.album">{{ c.album }}</span>
+              <span class="dot">·</span>
+              <span>{{ c.duracion }}</span>
+            </div>
+            <div class="track-actions">
+              @if (c.preview_url) {
+                <button class="btn-play-preview" (click)="reproducir(c)" title="Reproducir preview de 30s">
+                  ▶ Preview
+                </button>
+              }
+              @if (auth.isAdmin()) {
+                @switch (importStatus($index)) {
+                  @case ('importing') {
+                    <span class="import-btn importing">⏳ Importando…</span>
+                  }
+                  @case ('imported') {
+                    <span class="import-btn done">✓ Importada</span>
+                  }
+                  @case ('existed') {
+                    <span class="import-btn existed">ⓘ Ya existe</span>
+                  }
+                  @case ('error') {
+                    <button class="import-btn error" (click)="importar(c, $index)" title="Reintentar">
+                      ✗ Error · Reintentar
+                    </button>
+                  }
+                  @default {
+                    <button class="import-btn" (click)="importar(c, $index)" title="Importar a la BD de Lyriq">
+                      ➕ Importar
+                    </button>
+                  }
+                }
+              }
+              @if (c.shareUrl) {
+                <a [href]="c.shareUrl" target="_blank" rel="noopener" class="spotify-link">
+                  Abrir en Spotify ↗
+                </a>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (busquedaHecha() && !loading()) {
+    <p class="muted" style="margin-top:32px">No se encontraron canciones para "{{ ultimaQuery() }}".</p>
+  }
+
+  <!-- Playlists destacadas -->
+  @if (!busquedaHecha() && playlists().length > 0) {
+    <h2 style="margin-top:32px">Playlists destacadas</h2>
+    <div class="playlist-grid">
+      @for (p of playlists(); track p.nombre) {
+        <a class="playlist-card" [href]="p.shareUrl" target="_blank" rel="noopener">
+          @if (p.cover) {
+            <img [src]="p.cover" [alt]="p.nombre" class="playlist-cover" />
+          } @else {
+            <div class="playlist-cover-placeholder">🎧</div>
+          }
+          <div class="playlist-name">{{ p.nombre }}</div>
+          @if (p.descripcion) {
+            <div class="playlist-desc" [innerHTML]="p.descripcion"></div>
+          }
+        </a>
+      }
+    </div>
+  }
+
+  @if (loadingPlaylists()) {
+    <p class="muted">Cargando playlists destacadas…</p>
+  }
+</div>

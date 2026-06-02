@@ -1,0 +1,122 @@
+@if (auth.user(); as u) {
+  <div class="page">
+
+    <!-- Cabecera de perfil -->
+    <section class="perfil-header">
+      <div class="avatar">{{ inicial(u.name) }}</div>
+      <div class="perfil-info">
+        <span class="perfil-label">Perfil</span>
+        <h1>{{ u.name }}</h1>
+        <div class="perfil-meta">
+          <span>{{ u.email }}</span>
+          @if (auth.isAdmin()) {
+            <span class="badge admin">ADMIN</span>
+          } @else {
+            <span class="badge">{{ u.rol || 'user' }}</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-value">{{ misListas().length }}</div>
+        <div class="stat-label">Listas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ totalCanciones() }}</div>
+        <div class="stat-label">Canciones en tus listas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ publicasCount() }}</div>
+        <div class="stat-label">Listas públicas</div>
+      </div>
+    </section>
+
+    <!-- Datos de la cuenta -->
+    <section class="section">
+      <h2>Datos de la cuenta</h2>
+      <div class="data-grid">
+        <div class="data-row">
+          <span class="data-label">Nombre</span>
+          <span class="data-value">{{ u.name }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Email</span>
+          <span class="data-value">{{ u.email }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Rol</span>
+          <span class="data-value">{{ u.rol || 'user' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">ID</span>
+          <span class="data-value">#{{ u.id }}</span>
+        </div>
+        @if (u.plan_id) {
+          <div class="data-row">
+            <span class="data-label">Plan</span>
+            <span class="data-value">#{{ u.plan_id }}</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Mis listas -->
+    <section class="section">
+      <div class="section-header">
+        <h2>Mis listas</h2>
+        <a routerLink="/mis-listas/nueva" class="btn">+ Nueva lista</a>
+      </div>
+      @if (loadingListas()) {
+        <p class="muted">Cargando…</p>
+      } @else if (misListas().length === 0) {
+        <p class="muted">Aún no tienes listas. <a routerLink="/mis-listas/nueva">Crea la primera</a>.</p>
+      } @else {
+        <div class="lista-grid">
+          @for (l of misListas(); track l.id) {
+            <a class="lista-card" [routerLink]="['/mis-listas', l.id]">
+              <div class="lista-cover">
+                <span class="lista-initial">{{ l.nombre_lista.charAt(0).toUpperCase() }}</span>
+              </div>
+              <div class="lista-info">
+                <div class="lista-name">{{ l.nombre_lista }}</div>
+                <div class="lista-meta">
+                  {{ l.canciones?.length || 0 }} canciones · {{ l.privacidad }}
+                </div>
+              </div>
+            </a>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Panel admin -->
+    @if (auth.isAdmin()) {
+      <section class="section">
+        <h2>Panel de administrador</h2>
+        <div class="admin-grid">
+          <a routerLink="/canciones/nueva" class="admin-card">
+            <span class="admin-icon">🎶</span>
+            <span class="admin-title">Crear canción</span>
+          </a>
+          <a routerLink="/artistas/nuevo" class="admin-card">
+            <span class="admin-icon">🎤</span>
+            <span class="admin-title">Crear artista</span>
+          </a>
+          <a routerLink="/generos/nuevo" class="admin-card">
+            <span class="admin-icon">🎼</span>
+            <span class="admin-title">Crear género</span>
+          </a>
+        </div>
+      </section>
+    }
+
+    <!-- Cerrar sesión -->
+    <section class="section">
+      <button class="btn btn-danger" (click)="logout()">Cerrar sesión</button>
+    </section>
+
+  </div>
+}

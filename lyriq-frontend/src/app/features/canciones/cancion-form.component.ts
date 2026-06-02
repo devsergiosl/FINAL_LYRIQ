@@ -1,117 +1,61 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CancionesService } from '../../core/services/canciones.service';
-import { ArtistasService } from '../../core/services/artistas.service';
-import { GenerosService } from '../../core/services/generos.service';
-import { Artista, Genero } from '../../core/models/models';
+import { Component, OnInit, inject, signal } from '@angular/core'; // Decorador, ciclo de vida, DI y señales
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'; // Ruta para detectar modo edición; Router para redirigir al guardar
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms'; // Construcción y validación del formulario reactivo
+import { CancionesService } from '../../core/services/canciones.service'; // Crea o actualiza la canción
+import { ArtistasService } from '../../core/services/artistas.service'; // Carga la lista de artistas para el select
+import { GenerosService } from '../../core/services/generos.service'; // Carga la lista de géneros para el select
+import { Artista, Genero } from '../../core/models/models'; // Tipos para los datos de los selects
 
 @Component({
-  selector: 'app-cancion-form',
-  standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="page" style="max-width:600px">
-      <h1>{{ isEdit() ? 'Editar canción' : 'Nueva canción' }}</h1>
-
-      @if (errorMsg(); as msg) {
-        <div class="alert">{{ msg }}</div>
-      }
-
-      <form [formGroup]="form" (ngSubmit)="submit()">
-        <div class="form-group">
-          <label>Título *</label>
-          <input formControlName="titulo" />
-        </div>
-
-        <div class="form-group">
-          <label>Álbum</label>
-          <input formControlName="album" />
-        </div>
-
-        <div class="form-group">
-          <label>Artista *</label>
-          <select formControlName="artista_id">
-            <option [ngValue]="null">— Selecciona —</option>
-            @for (a of artistas(); track a.id) {
-              <option [ngValue]="a.id">{{ a.nombre }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Género *</label>
-          <select formControlName="genero_id">
-            <option [ngValue]="null">— Selecciona —</option>
-            @for (g of generos(); track g.id) {
-              <option [ngValue]="g.id">{{ g.nombre }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Año lanzamiento</label>
-          <input type="number" formControlName="anio_lanzamiento" min="1900" [max]="anioActual" />
-        </div>
-
-        <div class="form-group">
-          <label>Duración (formato HH:MM:SS) *</label>
-          <input formControlName="duracion" placeholder="00:03:45" />
-        </div>
-
-        <div class="actions">
-          <button type="submit" class="btn" [disabled]="form.invalid || loading()">
-            {{ loading() ? 'Guardando…' : (isEdit() ? 'Actualizar' : 'Crear') }}
-          </button>
-          <a class="btn btn-ghost" routerLink="/canciones">Cancelar</a>
-        </div>
-      </form>
-    </div>
-  `,
-  styles: [`
-    .actions { display: flex; gap: 12px; margin-top: 8px; }
-    select option { background: var(--bg-elev-2); color: var(--text); }
-  `],
+  selector: 'app-cancion-form', // Identificador del componente en el DOM
+  standalone: true, // Sin módulo padre; gestiona sus propias importaciones
+  imports: [ReactiveFormsModule, RouterLink], // ReactiveFormsModule para formGroup; RouterLink para el enlace de cancelar
+  templateUrl: './cancion-form.component.html', // Template del formulario separado del TS
+  styleUrl: './cancion-form.component.css', // Estilos del formulario
 })
 export class CancionFormComponent implements OnInit {
-  private fb = inject(FormBuilder);
-  private cancionesSvc = inject(CancionesService);
-  private artistasSvc = inject(ArtistasService);
-  private generosSvc = inject(GenerosService);
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
+  private fb = inject(FormBuilder); // Crea el FormGroup con tipos seguros
+  private cancionesSvc = inject(CancionesService); // Llama a POST o PUT según el modo
+  private artistasSvc = inject(ArtistasService); // Precarga artistas para el select del formulario
+  private generosSvc = inject(GenerosService); // Precarga géneros para el select del formulario
+  private route = inject(ActivatedRoute); // Lee el parámetro :id de la URL
+  private router = inject(Router); // Redirige al listado tras guardar correctamente
 
-  isEdit = signal(false);
-  loading = signal(false);
-  errorMsg = signal<string | null>(null);
-  artistas = signal<Artista[]>([]);
-  generos = signal<Genero[]>([]);
+  isEdit = signal(false); // true si la URL tiene :id (modo edición); false si es creación
+  loading = signal(false); // Bloquea el botón de guardar mientras se envía la petición
+  errorMsg = signal<string | null>(null); // Muestra los errores de validación del servidor
+  artistas = signal<Artista[]>([]); // Opciones del select de artistas
+  generos = signal<Genero[]>([]); // Opciones del select de géneros
+  // Se usa en el template como valor máximo del campo año, para no permitir años futuros
   anioActual = new Date().getFullYear();
-  private id: number | null = null;
+  private id: number | null = null; // Id de la canción en modo edición; null al crear
 
   form = this.fb.group({
-    titulo: ['', [Validators.required]],
-    album: [''],
+    titulo: ['', [Validators.required]], // Campo obligatorio; el backend también lo valida
+    album: [''], // Opcional; puede estar vacío
+    // null como valor inicial porque el select no tiene opción seleccionada al crear
     artista_id: [null as number | null, [Validators.required]],
-    genero_id: [null as number | null, [Validators.required]],
-    anio_lanzamiento: [null as number | null],
-    duracion: ['', [Validators.required]],
+    genero_id: [null as number | null, [Validators.required]], // Ídem para el género
+    anio_lanzamiento: [null as number | null], // Opcional; el template usa anioActual como max
+    duracion: ['', [Validators.required]], // Formato MM:SS; requerido por el modelo
   });
 
   ngOnInit() {
-    this.artistasSvc.list().subscribe(r => this.artistas.set(r));
-    this.generosSvc.list().subscribe(r => this.generos.set(r));
+    this.artistasSvc.list().subscribe(r => this.artistas.set(r)); // Cargamos artistas en paralelo
+    this.generosSvc.list().subscribe(r => this.generos.set(r)); // Cargamos géneros en paralelo
 
+    // El mismo componente sirve para crear y editar; la presencia del param id lo determina
     const param = this.route.snapshot.paramMap.get('id');
     if (param) {
-      this.id = Number(param);
-      this.isEdit.set(true);
+      this.id = Number(param); // Convertimos el string de la URL a número
+      this.isEdit.set(true); // Activamos el modo edición
       this.cancionesSvc.get(this.id).subscribe(c => {
-        this.form.patchValue({
+        this.form.patchValue({ // patchValue actualiza solo los campos que se le pasen
           titulo: c.titulo,
-          album: c.album || '',
+          album: c.album || '', // Normalizamos null/undefined a string vacío para el input
           artista_id: c.artista_id,
           genero_id: c.genero_id,
+          // ?? null en lugar de || null para que el 0 no se trate como vacío
           anio_lanzamiento: c.anio_lanzamiento ?? null,
           duracion: c.duracion,
         });
@@ -120,22 +64,24 @@ export class CancionFormComponent implements OnInit {
   }
 
   submit() {
-    if (this.form.invalid) return;
-    this.loading.set(true);
-    this.errorMsg.set(null);
+    if (this.form.invalid) return; // No enviamos si hay campos requeridos vacíos
+    this.loading.set(true); // Bloqueamos el botón de guardar
+    this.errorMsg.set(null); // Limpiamos cualquier error anterior
 
+    // getRawValue incluye campos deshabilitados; getValue los omitiría
     const data = this.form.getRawValue();
     const obs = this.isEdit()
-      ? this.cancionesSvc.update(this.id!, data as any)
-      : this.cancionesSvc.create(data as any);
+      ? this.cancionesSvc.update(this.id!, data as any) // PUT /api/canciones/:id
+      : this.cancionesSvc.create(data as any); // POST /api/canciones
 
     obs.subscribe({
       next: () => {
-        this.loading.set(false);
-        this.router.navigate(['/canciones']);
+        this.loading.set(false); // Desbloqueamos aunque no lo vea el usuario porque navegamos
+        this.router.navigate(['/canciones']); // Volvemos al listado tras guardar
       },
       error: (err) => {
-        this.loading.set(false);
+        this.loading.set(false); // Desbloqueamos el botón para que el usuario pueda reintentar
+        // Laravel devuelve los errores de validación como { campo: ['mensaje1', 'mensaje2'] }
         const errors = err?.error?.errors;
         this.errorMsg.set(
           errors ? Object.values(errors).flat().join(' ') : (err?.error?.message || 'Error al guardar')

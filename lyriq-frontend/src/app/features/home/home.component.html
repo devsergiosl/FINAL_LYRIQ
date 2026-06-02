@@ -1,0 +1,154 @@
+<div class="page">
+
+  <!-- Hero: saludo personalizado si hay sesión, bienvenida genérica si no -->
+  <section class="hero">
+    <h1>
+      @if (auth.isAuthenticated()) {
+        Hola, {{ auth.user()?.name }}.
+      } @else {
+        Bienvenido a <span class="brand-highlight">Lyriq</span>
+      }
+    </h1>
+    <p class="hero-sub">Descubre musica, crea tus listas y explora lo mas popular en Spotify.</p>
+    <!-- Los CTA solo se muestran a visitantes sin cuenta -->
+    @if (!auth.isAuthenticated()) {
+      <div class="hero-actions">
+        <a routerLink="/register" class="btn">Comenzar gratis</a>
+        <a routerLink="/spotify" class="btn btn-ghost">Explorar musica</a>
+      </div>
+    }
+  </section>
+
+  <!-- Playlists de Spotify: cargadas desde la API vía RapidAPI -->
+  <!-- Si la clave de RapidAPI no está configurada, esta sección queda vacía sin romper la app -->
+  <section class="section">
+    <div class="section-header">
+      <h2>Destacadas en Spotify</h2>
+      <a routerLink="/spotify" class="section-link">
+        Ver mas
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+    </div>
+    <!-- Los dos spinners (Spotify y Lyriq) son independientes; cada sección carga por separado -->
+    @if (loadingSpotify()) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <span>Cargando...</span>
+      </div>
+    } @else if (spotifyPlaylists().length === 0) {
+      <p class="muted">No se pudieron cargar las playlists de Spotify.</p>
+    } @else {
+      <div class="playlist-grid">
+        @for (p of spotifyPlaylists(); track p.nombre) {
+          <!-- Enlace externo a Spotify con rel="noopener" por seguridad (evita acceso al opener) -->
+          <a class="playlist-card" [href]="p.shareUrl" target="_blank" rel="noopener">
+            <div class="cover-wrap">
+              @if (p.cover) {
+                <!-- Imagen real de Spotify cuando está disponible -->
+                <img [src]="p.cover" [alt]="p.nombre" class="playlist-cover" />
+              } @else {
+                <!-- Placeholder con letra inicial cuando no hay imagen -->
+                <div class="cover-placeholder spotify-ph">
+                  <span class="cover-letter">{{ p.nombre.charAt(0).toUpperCase() }}</span>
+                </div>
+              }
+            </div>
+            <div class="card-info">
+              <div class="card-name">{{ p.nombre }}</div>
+              <!-- innerHTML para renderizar HTML que puede venir en la descripción de Spotify -->
+              @if (p.descripcion) {
+                <div class="card-meta" [innerHTML]="p.descripcion"></div>
+              }
+              <span class="card-source spotify-source">Spotify</span>
+            </div>
+          </a>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Listas públicas de Lyriq: cualquier usuario puede verlas sin autenticación -->
+  <section class="section">
+    <div class="section-header">
+      <h2>Listas de Lyriq</h2>
+      <!-- "Mis listas" solo tiene sentido si el usuario está autenticado -->
+      @if (auth.isAuthenticated()) {
+        <a routerLink="/mis-listas" class="section-link">
+          Mis listas
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      }
+    </div>
+    @if (loadingLyriq()) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <span>Cargando...</span>
+      </div>
+    } @else if (lyriqPlaylists().length === 0) {
+      <div class="empty-state">
+        <p>Aun no hay listas publicas. Crea la primera.</p>
+      </div>
+    } @else {
+      <div class="playlist-grid">
+        @for (l of lyriqPlaylists(); track l.id) {
+          <!-- Enlace interno al detalle de la lista -->
+          <a class="playlist-card" [routerLink]="['/listas', l.id]">
+            <div class="cover-wrap">
+              <!-- Portada generativa: letra inicial sobre fondo oscuro -->
+              <div class="cover-placeholder lyriq-ph">
+                <span class="cover-letter">{{ l.nombre_lista.charAt(0).toUpperCase() }}</span>
+              </div>
+            </div>
+            <div class="card-info">
+              <div class="card-name">{{ l.nombre_lista }}</div>
+              <!-- canciones?.length con optional chaining por si la relación no viene cargada -->
+              <div class="card-meta">{{ l.canciones?.length || 0 }} canciones</div>
+            </div>
+          </a>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Acceso rápido: navegación a las secciones principales -->
+  <section class="section">
+    <div class="section-header">
+      <h2>Explora</h2>
+    </div>
+    <nav class="quick-list">
+      <a routerLink="/canciones" class="quick-item">
+        <span class="quick-num">01</span>
+        <div class="quick-text">
+          <span class="quick-title">Canciones</span>
+          <span class="quick-sub">Catalogo completo</span>
+        </div>
+        <svg class="quick-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <a routerLink="/artistas" class="quick-item">
+        <span class="quick-num">02</span>
+        <div class="quick-text">
+          <span class="quick-title">Artistas</span>
+          <span class="quick-sub">Descubre artistas</span>
+        </div>
+        <svg class="quick-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <a routerLink="/generos" class="quick-item">
+        <span class="quick-num">03</span>
+        <div class="quick-text">
+          <span class="quick-title">Generos</span>
+          <span class="quick-sub">Navega por genero musical</span>
+        </div>
+        <svg class="quick-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <a routerLink="/spotify" class="quick-item">
+        <span class="quick-num">04</span>
+        <div class="quick-text">
+          <span class="quick-title">Buscar en Spotify</span>
+          <span class="quick-sub">Encuentra cualquier cancion</span>
+        </div>
+        <svg class="quick-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+    </nav>
+  </section>
+
+</div>

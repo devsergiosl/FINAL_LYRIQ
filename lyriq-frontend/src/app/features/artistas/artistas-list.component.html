@@ -1,0 +1,47 @@
+<!-- Listado de artistas en formato cuadrícula -->
+<div class="page">
+  <div class="page-header">
+    <h1>Artistas</h1>
+    <!-- El botón de nuevo artista solo aparece para administradores -->
+    @if (auth.isAdmin()) {
+      <a class="btn" routerLink="/artistas/nuevo">+ Nuevo artista</a>
+    }
+  </div>
+
+  <!-- Tres estados: cargando / lista vacía / cuadrícula de artistas -->
+  @if (loading()) {
+    <p class="muted">Cargando…</p>
+  } @else if (artistas().length === 0) {
+    <p class="muted">No hay artistas.</p>
+  } @else {
+    <div class="card-grid">
+      @for (a of artistas(); track a.id) {
+        <div class="card">
+          <!-- Portada generativa: letra inicial del nombre con Syne 800 -->
+          <div class="artist-cover">
+            <span class="artist-initial">{{ a.nombre.charAt(0).toUpperCase() }}</span>
+          </div>
+
+          <!-- Nombre como enlace al detalle del artista -->
+          <a class="card-title name-link" [routerLink]="['/artistas', a.id]">{{ a.nombre }}</a>
+
+          <!-- Subtítulo: nacionalidad · género musical (|| '—' si falta alguno) -->
+          <div class="card-subtitle">{{ a.nacionalidad || '—' }} · {{ a.genero?.nombre || '—' }}</div>
+
+          <!-- Seguidores: != null para que el 0 también se muestre -->
+          @if (a.seguidores != null) {
+            <div class="card-subtitle">{{ a.seguidores | number }} seguidores</div>
+          }
+
+          <!-- Controles de admin: editar y eliminar -->
+          @if (auth.isAdmin()) {
+            <div class="card-actions">
+              <a class="btn btn-ghost btn-sm" [routerLink]="['/artistas', a.id, 'editar']">Editar</a>
+              <button class="btn btn-danger btn-sm" (click)="del(a)">Eliminar</button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

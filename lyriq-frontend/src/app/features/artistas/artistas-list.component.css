@@ -1,0 +1,43 @@
+.muted { color: var(--text-dim); }
+
+/* ── Portada generativa del artista ──────────────────────────────── */
+.artist-cover {
+  width: 100%;
+  aspect-ratio: 1; /* cuadrado proporcional al ancho de la columna */
+  background: var(--bg-elev-3);
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-end;  /* la inicial se asienta en la esquina inferior izquierda */
+  padding: 8px 10px;
+  overflow: hidden;
+}
+.artist-initial {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 58px; /* tamaño grande que desborda el contenedor para el efecto de portada */
+  line-height: 0.9;
+  color: var(--accent);
+  opacity: 0.22; /* sutil: tono ámbar de fondo, no protagonista */
+  letter-spacing: -0.04em;
+  user-select: none; /* no es texto útil para el usuario */
+}
+
+/* ── Acciones de admin ────────────────────────────────────────────── */
+.card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+
+/* ── Nombre como enlace al detalle ───────────────────────────────── */
+.name-link {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+  margin-bottom: 6px;
+  transition: color 0.15s ease;
+}
+.name-link:hover { color: var(--accent); }

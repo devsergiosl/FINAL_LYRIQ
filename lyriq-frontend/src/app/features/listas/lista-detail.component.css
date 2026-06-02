@@ -1,0 +1,78 @@
+/* ── Hero ─────────────────────────────────────────────────────────── */
+.hero {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end; /* portada y texto alineados por la base */
+  padding: 24px 0 32px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+.hero-cover {
+  width: 180px;
+  height: 180px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  display: flex;
+  align-items: flex-end; /* la letra inicial se asienta abajo a la izquierda */
+  padding: 10px 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.cover-letter {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 110px; /* desborda intencionalmente para crear un efecto de portada editorial */
+  line-height: 0.85;
+  color: var(--text);
+  opacity: 0.11; /* casi invisible: textura, no protagonista */
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+.hero-info { flex: 1; }
+.hero-label {
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.hero h1 { font-size: 48px; margin: 8px 0 12px; }
+.hero-sub { color: var(--text-dim); font-size: 14px; }
+
+/* ── Acciones ─────────────────────────────────────────────────────── */
+.actions-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+/* ── Tabla de canciones ───────────────────────────────────────────── */
+/* Botón de reproducción circular por fila */
+.play-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000; /* negro sobre ámbar para contraste WCAG */
+  font-size: 12px;
+}
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.muted { color: var(--text-dim); }
+
+/* ── Botón de exportar a Spotify ─────────────────────────────────── */
+/* Verde de Spotify: #1DB954 es el color oficial de la marca */
+.btn-spotify {
+  background-color: #1DB954;
+  color: #fff;
+  font-weight: bold;
+  border: none;
+  transition: background-color 0.2s ease;
+}
+/* Hover solo cuando no está deshabilitado (durante la exportación) */
+.btn-spotify:hover:not(:disabled) {
+  background-color: #1ed760;
+  cursor: pointer;
+}
+/* Estado deshabilitado: gris neutro para indicar que la acción está en curso */
+.btn-spotify:disabled {
+  background-color: #555;
+  opacity: 0.7;
+}

@@ -1,0 +1,103 @@
+<!-- El player solo se renderiza cuando hay una canción cargada en el PlayerService -->
+<!-- "as song" evita llamar al signal múltiples veces dentro del bloque -->
+@if (player.current(); as song) {
+  <div class="player">
+
+    <!-- Barra de progreso edge-to-edge en la parte superior del player -->
+    <!-- Dos capas: .progress-fill (visual) y .progress-scrubber (input range invisible para el drag) -->
+    <div class="progress-rail">
+      <div class="progress-fill" [style.width.%]="progressPercent()"></div>
+      <!-- max es dinámico: cambia cuando el audio termina de cargar su metadata -->
+      <!-- value enlazado a progressSec(); (input) llama a player.seek() con la nueva posición -->
+      <input
+        type="range"
+        class="progress-scrubber"
+        min="0"
+        [max]="player.durationSec()"
+        [value]="player.progressSec()"
+        (input)="onSeek($event)"
+      />
+    </div>
+
+    <div class="player-body">
+
+      <!-- Info izquierda: vinilo animado + título + artista + chip de modo -->
+      <div class="info">
+        <!-- El vinilo gira cuando isPlaying() es true; se detiene en pausa -->
+        <div class="vinyl" [class.spinning]="player.isPlaying()">
+          <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+            <!-- Círculos concéntricos que simulan los surcos del vinilo -->
+            <circle cx="20" cy="20" r="19.5" fill="#18181c" stroke="rgba(255,255,255,0.06)" stroke-width="0.5"/>
+            <circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="0.7"/>
+            <circle cx="20" cy="20" r="12.5" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="0.6"/>
+            <circle cx="20" cy="20" r="9" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="0.5"/>
+            <circle cx="20" cy="20" r="6.5" fill="#222228"/><!-- hueco central oscuro -->
+            <circle cx="20" cy="20" r="2.8" fill="var(--accent)" opacity="0.9"/><!-- punto ámbar del centro -->
+          </svg>
+        </div>
+
+        <div class="song-text">
+          <div class="song-title">{{ song.titulo }}</div>
+          <!-- artista puede ser undefined si la canción vino sin eager loading -->
+          <div class="song-artist">{{ song.artista?.nombre || '—' }}</div>
+        </div>
+
+        <!-- Chip de modo: DEMO (simulado sin audio real) o 30s (preview real de Spotify) -->
+        @if (player.mode() === 'simulated') {
+          <span class="mode-chip">DEMO</span>
+        } @else if (player.mode() === 'real') {
+          <span class="mode-chip real">30s</span>
+        }
+      </div>
+
+      <!-- Controles centrales: anterior / play-pause / siguiente -->
+      <div class="controls">
+        <button class="ctrl" (click)="player.prev()" title="Anterior">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="19 20 9 12 19 4"/>
+            <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+
+        <!-- Botón play/pause: muestra spinner mientras el audio está cargando -->
+        <button class="play-btn" (click)="player.toggle()" [title]="player.isPlaying() ? 'Pausar' : 'Reproducir'">
+          @if (player.loadingPreview()) {
+            <!-- Spinner mientras el navegador carga el preview de Spotify -->
+            <span class="spinner"></span>
+          } @else if (player.isPlaying()) {
+            <!-- Icono de pausa (dos rectángulos) -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16"/>
+              <rect x="14" y="4" width="4" height="16"/>
+            </svg>
+          } @else {
+            <!-- Icono de play (triángulo); margin-left:2px compensa el desplazamiento visual -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px">
+              <polygon points="5 3 19 12 5 21"/>
+            </svg>
+          }
+        </button>
+
+        <button class="ctrl" (click)="player.next()" title="Siguiente">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 4 15 12 5 20"/>
+            <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Meta derecha: tiempo actual / duración total + posición en la cola -->
+      <div class="meta">
+        <!-- formatTime() convierte segundos a M:SS y devuelve "0:00" si el valor es NaN -->
+        <span class="time-display">
+          {{ formatTime(player.progressSec()) }}<span class="time-sep"> / </span>{{ formatTime(player.durationSec()) }}
+        </span>
+        <!-- La posición en cola solo se muestra si hay más de una canción -->
+        @if (player.queue().length > 1) {
+          <span class="queue-text">{{ player.currentIndex() + 1 }}/{{ player.queue().length }}</span>
+        }
+      </div>
+
+    </div>
+  </div>
+}

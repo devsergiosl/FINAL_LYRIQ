@@ -1,0 +1,131 @@
+<!-- Tres estados: cargando / canción encontrada / no encontrada -->
+@if (loading()) {
+  <div class="page"><p class="muted">Cargando…</p></div>
+} @else if (cancion()) {
+  <!-- "as c" evita llamar al signal repetidamente dentro del bloque -->
+  @if (cancion(); as c) {
+  <div class="page">
+
+    <!-- Hero: portada con letra inicial + info principal -->
+    <div class="hero">
+      <!-- La portada es la inicial del título sobre fondo oscuro (no hay imagen real) -->
+      <div class="hero-cover">
+        <span class="cover-letter">{{ c.titulo.charAt(0).toUpperCase() }}</span>
+      </div>
+      <div class="hero-info">
+        <span class="hero-label">Canción</span>
+        <h1>{{ c.titulo }}</h1>
+        <!-- Subtítulo: artista (enlace si existe) · álbum · año -->
+        <div class="hero-sub">
+          @if (c.artista) {
+            <!-- El artista es un enlace a su detalle si la relación vino cargada -->
+            <a [routerLink]="['/artistas', c.artista.id]" class="artist-link">
+              {{ c.artista.nombre }}
+            </a>
+          } @else {
+            <span>Artista desconocido</span>
+          }
+          <span class="dot">·</span>
+          <span>{{ c.album || 'Sin álbum' }}</span>
+          <!-- El año solo aparece si existe; evitamos el "·" huérfano -->
+          @if (c.anio_lanzamiento) {
+            <span class="dot">·</span>
+            <span>{{ c.anio_lanzamiento }}</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Acciones: reproducir siempre visible, editar/eliminar solo para admins -->
+    <div class="actions-row">
+      <button class="btn" (click)="reproducir(c)">▶ Reproducir</button>
+      @if (auth.isAdmin()) {
+        <a class="btn btn-ghost" [routerLink]="['/canciones', c.id, 'editar']">Editar</a>
+        <button class="btn btn-danger" (click)="eliminar(c)">Eliminar</button>
+      }
+    </div>
+
+    <!-- Ficha: tabla de datos detallados de la canción -->
+    <section class="section">
+      <h2>Información</h2>
+      <div class="data-grid">
+        <div class="data-row">
+          <span class="data-label">Título</span>
+          <span class="data-value">{{ c.titulo }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Artista</span>
+          <span class="data-value">
+            @if (c.artista) {
+              <a [routerLink]="['/artistas', c.artista.id]" class="inline-link">{{ c.artista.nombre }}</a>
+            } @else { — }
+          </span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Álbum</span>
+          <span class="data-value">{{ c.album || '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Género</span>
+          <!-- Optional chaining porque genero es una relación eager que puede no venir -->
+          <span class="data-value">{{ c.genero?.nombre || '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Año de lanzamiento</span>
+          <span class="data-value">{{ c.anio_lanzamiento || '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Duración</span>
+          <span class="data-value">{{ c.duracion }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Reproducciones</span>
+          <!-- formatNumber() usa locale es-ES y devuelve '—' si el campo es null -->
+          <span class="data-value">{{ formatNumber(c.numero_reproducciones) }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Preview de Spotify</span>
+          <!-- Indica si la canción tiene preview reproducible; afecta al PlayerService -->
+          <span class="data-value">
+            @if (c.preview_url) {
+              <span class="tag tag-ok">Disponible</span>
+            } @else {
+              <span class="tag">No disponible</span>
+            }
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Artista relacionado: tarjeta de acceso rápido al detalle del artista -->
+    <!-- Solo se renderiza si la relación artista vino cargada (eager load en el servidor) -->
+    @if (c.artista; as a) {
+      <section class="section">
+        <h2>Sobre el artista</h2>
+        <a class="artist-card" [routerLink]="['/artistas', a.id]">
+          <div class="artist-avatar">{{ inicial(a.nombre) }}</div>
+          <div class="artist-card-info">
+            <div class="artist-card-name">{{ a.nombre }}</div>
+            <div class="artist-card-meta">
+              {{ a.nacionalidad || '—' }}
+              <!-- Los seguidores solo se muestran si el campo tiene valor (≠ null) -->
+              @if (a.seguidores != null) {
+                <span class="dot">·</span> {{ formatNumber(a.seguidores) }} seguidores
+              }
+            </div>
+          </div>
+          <span class="arrow">→</span>
+        </a>
+      </section>
+    }
+
+    <a routerLink="/canciones" class="back-link">← Volver a canciones</a>
+  </div>
+  }
+} @else {
+  <!-- Estado de error: el servidor devolvió 404 o un error inesperado -->
+  <div class="page">
+    <p class="muted">No se encontró la canción.</p>
+    <a routerLink="/canciones" class="back-link">← Volver a canciones</a>
+  </div>
+}

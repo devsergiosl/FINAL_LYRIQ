@@ -1,0 +1,208 @@
+/* ── Contenedor fijo ──────────────────────────────────────────────── */
+.player {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  /* rgba casi opaco + blur fuerte para que el contenido de abajo no tape la info */
+  background: rgba(12, 12, 14, 0.98);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  z-index: 100; /* mismo nivel que la navbar; por encima del contenido de página */
+}
+
+/* ── Barra de progreso ────────────────────────────────────────────── */
+/* El rail está en position:absolute en la parte superior del player */
+.progress-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px; /* delgada en reposo */
+  background: var(--bg-elev-3);
+  cursor: pointer;
+  transition: height 0.18s ease;
+}
+/* Al hover se agranda para facilitar el clic en pantallas táctiles */
+.progress-rail:hover { height: 9px; }
+
+/* Relleno visual del progreso; pointer-events:none para que el click pase al scrubber */
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.15s ease-out; /* suaviza el avance del progreso en tiempo real */
+  pointer-events: none;
+  /* Glow sutil ámbar para que se distinga del fondo oscuro */
+  box-shadow: 0 0 10px rgba(201, 167, 48, 0.35);
+}
+
+/* Input range invisible superpuesto; captura el drag del usuario */
+.progress-scrubber {
+  position: absolute;
+  inset: -6px 0 0; /* se extiende 6px hacia arriba para facilitar el clic */
+  width: 100%;
+  height: calc(100% + 6px);
+  opacity: 0;    /* invisible; el look lo da .progress-fill */
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* ── Layout interior: 3 columnas ─────────────────────────────────── */
+/* info (izquierda) | controls (centro, auto) | meta (derecha) */
+.player-body {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 100%;
+  padding: 0 28px;
+  gap: 20px;
+}
+
+/* ── Info izquierda ───────────────────────────────────────────────── */
+.info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0; /* permite que los hijos usen text-overflow:ellipsis */
+}
+
+/* ── Disco de vinilo ──────────────────────────────────────────────── */
+.vinyl { flex-shrink: 0; }
+.vinyl svg { display: block; }
+/* La animación de rotación solo se activa cuando el player está reproduciendo */
+.vinyl.spinning svg {
+  animation: vinyl-spin 4s linear infinite;
+}
+@keyframes vinyl-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.song-text { min-width: 0; }
+.song-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* trunca títulos largos con "…" */
+  margin-bottom: 2px;
+}
+.song-artist {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Chip que indica el modo de reproducción (DEMO vs 30s real) */
+.mode-chip {
+  flex-shrink: 0;
+  font-family: monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: var(--bg-elev-3);
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+/* El modo "real" (preview de Spotify) usa el color ámbar para destacar */
+.mode-chip.real {
+  color: var(--accent);
+  background: var(--accent-subtle);
+  border-color: var(--border-accent);
+}
+
+/* ── Controles centrales ──────────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Botones prev/next: fondo transparente, redondeados */
+.ctrl {
+  background: transparent;
+  color: var(--text-dim);
+  padding: 8px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.ctrl:hover {
+  color: var(--text);
+  background: var(--bg-elev-2);
+}
+/* Botón play/pause: más grande y prominente que los controles laterales */
+.play-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000; /* negro sobre ámbar para contraste WCAG */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, transform 0.1s ease;
+  cursor: pointer;
+  border: none;
+}
+.play-btn:hover {
+  background: var(--accent-light);
+  transform: scale(1.06); /* micro-elevación al hover para feedback visual */
+}
+
+/* ── Meta derecha ─────────────────────────────────────────────────── */
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end; /* tiempo y cola alineados a la derecha */
+  gap: 2px;
+}
+/* Fuente monospace para que los números no "salten" al cambiar de dígito */
+.time-display {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+.time-sep { opacity: 0.4; } /* el separador "/" queda más discreto que los números */
+.queue-text {
+  font-family: monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  opacity: 0.5;
+  letter-spacing: 0.02em;
+}
+
+/* ── Spinner de carga ─────────────────────────────────────────────── */
+/* Se muestra en el botón play mientras el audio está cargando */
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-top-color: rgba(0, 0, 0, 0.7);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Responsive ───────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .player-body { padding: 0 16px; gap: 12px; }
+  /* En móvil ocultamos el vinilo y la meta para dejar espacio a los controles */
+  .vinyl { display: none; }
+  .meta { display: none; }
+  /* Sin la columna de meta, el grid pasa a 2 columnas */
+  .player-body { grid-template-columns: 1fr auto; }
+  .mode-chip { display: none; }
+}

@@ -1,0 +1,42 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Géneros</h1>
+    @if (auth.isAdmin()) {
+      <a class="btn" routerLink="/generos/nuevo">+ Nuevo género</a>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="muted">Cargando…</p>
+  } @else if (generos().length === 0) {
+    <p class="muted">No hay géneros.</p>
+  } @else {
+    <table>
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Subgénero</th>
+          <th>Origen</th>
+          <th>Popularidad</th>
+          @if (auth.isAdmin()) { <th>Acciones</th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for (g of generos(); track g.id) {
+          <tr>
+            <td><strong>{{ g.nombre }}</strong></td>
+            <td>{{ g.subgenero || '—' }}</td>
+            <td>{{ g.origen || '—' }}</td>
+            <td>{{ g.popularidad ?? '—' }}</td>
+            @if (auth.isAdmin()) {
+              <td class="actions">
+                <a class="btn btn-ghost btn-sm" [routerLink]="['/generos', g.id, 'editar']">Editar</a>
+                <button class="btn btn-danger btn-sm" (click)="del(g)">Eliminar</button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

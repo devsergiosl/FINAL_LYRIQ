@@ -1,0 +1,98 @@
+/* ── Búsqueda ─────────────────────────────────────────────────────── */
+.search-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+/* max-width para que el input no ocupe toda la fila en pantallas grandes */
+.search-row input { flex: 1; max-width: 400px; }
+
+/* ── Botón play por fila ──────────────────────────────────────────── */
+.play-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000; /* texto negro sobre fondo ámbar para contraste suficiente */
+  font-size: 12px;
+}
+.play-btn:hover { background: var(--accent-light); }
+
+/* ── Fila activa (now playing) ────────────────────────────────────── */
+/* Fondo muy sutil (4% opacidad) para no competir con el texto */
+tr.is-playing td { background: rgba(201, 167, 48, 0.04); }
+/* El título cambia a ámbar para señalar qué canción está sonando */
+tr.is-playing .song-link { color: var(--accent); }
+
+/* ── Barras waveform animadas ─────────────────────────────────────── */
+.wave-bars {
+  display: flex;
+  align-items: flex-end; /* las barras crecen hacia arriba */
+  gap: 2px;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+}
+.wave-bars span {
+  flex: 1;
+  background: var(--accent);
+  border-radius: 1px;
+  animation: wavePulse 0.75s ease-in-out infinite;
+}
+/* Cada barra arranca en un momento distinto para crear el efecto de onda */
+.wave-bars span:nth-child(1) { animation-delay: 0s; }
+.wave-bars span:nth-child(2) { animation-delay: 0.18s; }
+.wave-bars span:nth-child(3) { animation-delay: 0.36s; }
+/* En pausa: animación detenida y reducida al 50% de altura para indicar estado */
+.wave-bars.paused span { animation-play-state: paused; height: 50% !important; opacity: 0.5; }
+
+@keyframes wavePulse {
+  0%, 100% { height: 25%; }  /* posición mínima al inicio y al final del ciclo */
+  50%       { height: 100%; } /* pico máximo a mitad del ciclo */
+}
+
+/* ── Acciones de fila ─────────────────────────────────────────────── */
+.actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap; /* evita overflow en pantallas medianas */
+}
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+/* width: auto para que el select se ajuste al contenido sin ocupar toda la celda */
+.add-select {
+  padding: 6px 8px;
+  font-size: 12px;
+  width: auto;
+}
+
+/* ── Enlace al detalle ────────────────────────────────────────────── */
+.song-link {
+  font-weight: 600;
+  color: var(--text);
+}
+.song-link:hover { color: var(--accent); }
+
+/* ── Paginación ───────────────────────────────────────────────────── */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.page-info { color: var(--text-dim); font-size: 14px; }
+.muted { color: var(--text-dim); }
+
+/* ── Toast de notificación ────────────────────────────────────────── */
+/* top: 80px para que quede por debajo de la navbar fija (64px de alto) */
+.toast-notification {
+  top: 80px;
+  right: 24px;
+  left: auto;          /* anula el left: 50% del toast global */
+  width: max-content;  /* se ajusta al texto en lugar de ocupar un ancho fijo */
+  max-width: 360px;
+}

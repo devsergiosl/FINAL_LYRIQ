@@ -1,0 +1,99 @@
+<!-- Tres estados: cargando / artista encontrado / no encontrado -->
+@if (loading()) {
+  <div class="page"><p class="muted">Cargando…</p></div>
+} @else if (artista()) {
+  <!-- "as a" evita llamar al signal repetidamente dentro del bloque -->
+  @if (artista(); as a) {
+  <div class="page">
+
+    <!-- Hero: avatar circular con inicial + nombre y datos principales -->
+    <div class="hero">
+      <!-- Avatar circular grande; la inicial es grande y con baja opacidad para decorar -->
+      <div class="hero-avatar">
+        <span class="avatar-letter">{{ a.nombre.charAt(0).toUpperCase() }}</span>
+      </div>
+      <div class="hero-info">
+        <span class="hero-label">Artista</span>
+        <h1>{{ a.nombre }}</h1>
+        <!-- Metadatos: nacionalidad · género (solo se muestran si existen) -->
+        <div class="hero-meta">
+          @if (a.nacionalidad) {
+            <span>{{ a.nacionalidad }}</span>
+          }
+          <!-- El separador "·" solo aparece si hay ambos valores -->
+          @if (a.nacionalidad && a.genero) {
+            <span class="dot">·</span>
+          }
+          @if (a.genero) {
+            <span>{{ a.genero.nombre }}</span>
+          }
+        </div>
+        <!-- Seguidores en fuente monospace para mayor legibilidad numérica -->
+        @if (a.seguidores != null) {
+          <div class="hero-followers">{{ formatNumber(a.seguidores) }} seguidores</div>
+        }
+      </div>
+    </div>
+
+    <!-- Acciones de administrador: editar y eliminar -->
+    @if (auth.isAdmin()) {
+      <div class="actions-row">
+        <a class="btn btn-ghost" [routerLink]="['/artistas', a.id, 'editar']">Editar artista</a>
+        <!-- El botón de eliminar llama al confirm() del TS antes de enviar el DELETE -->
+        <button class="btn btn-danger" (click)="eliminar(a)">Eliminar</button>
+      </div>
+    }
+
+    <!-- Ficha de datos: tabla de todos los campos del artista -->
+    <section class="section">
+      <h2>Información</h2>
+      <div class="data-grid">
+        <div class="data-row">
+          <span class="data-label">Nombre</span>
+          <span class="data-value">{{ a.nombre }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Nacionalidad</span>
+          <!-- || '—' como convención para campos sin dato en esta app -->
+          <span class="data-value">{{ a.nacionalidad || '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Género</span>
+          <span class="data-value">
+            @if (a.genero) {
+              <!-- Chip de género con estilo ámbar para resaltar la categoría musical -->
+              <span class="genre-chip">{{ a.genero.nombre }}</span>
+            } @else { — }
+          </span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Discográfica</span>
+          <span class="data-value">{{ a.discografica || '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Álbumes</span>
+          <!-- ?? '—' en lugar de || '—' para que el 0 no se muestre como '—' -->
+          <span class="data-value">{{ a.numero_albumes ?? '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Años activo</span>
+          <span class="data-value">{{ a.anos_activo ?? '—' }}</span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Seguidores</span>
+          <!-- formatNumber() aplica locale es-ES y devuelve '—' si el valor es null -->
+          <span class="data-value">{{ formatNumber(a.seguidores) }}</span>
+        </div>
+      </div>
+    </section>
+
+    <a routerLink="/artistas" class="back-link">← Volver a artistas</a>
+  </div>
+  }
+} @else {
+  <!-- Estado de error: artista no encontrado o error en la petición -->
+  <div class="page">
+    <p class="muted">No se encontró el artista.</p>
+    <a routerLink="/artistas" class="back-link">← Volver a artistas</a>
+  </div>
+}

@@ -1,0 +1,24 @@
+.muted { color: var(--text-dim); }
+
+/* Portada de la lista */
+.card-icon {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--bg-elev-3);
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-end;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+.card-initial {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 58px;
+  line-height: 0.9;
+  color: var(--text);
+  opacity: 0.13;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
